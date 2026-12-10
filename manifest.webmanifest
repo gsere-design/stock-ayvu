@@ -1,0 +1,17 @@
+{
+  "name": "Stock en el Galpón · Ayvú",
+  "short_name": "Stock Ayvú",
+  "description": "Stock de insumos del galpón de Ayvú, con precios contado. Funciona sin internet.",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7ee",
+  "theme_color": "#2f4a12",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

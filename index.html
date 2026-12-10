@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stock Ayvú</title>
+<meta name="description" content="Stock de insumos del galpón de Ayvú: stock neto, comprometido, precios contado y dosis por familia y marca. Funciona sin internet.">
+<meta name="theme-color" content="#2f4a12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stock Ayvú">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* VOICE: herramienta de trabajo de campo, clara y rápida, como una libreta de galpón.
+   IDEA: la planilla de stock del galpón hecha fichas de bolsillo.
+   PICTURE: el número de stock neto grande en cada ficha; arriba los totales.
+   COLOUR and TYPE: verde Ayvú (#93c04e / #2f4a12), fondo claro; letra del sistema (anda sin internet).
+   LAYOUT: encabezado con logo, filtros fijos, totales, fichas por familia; 1 columna en celular, 2-3 en pantallas anchas. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f7ee,#11160c);--card:light-dark(#fff,#1a2213);--ink:light-dark(#1f2a14,#e9efe0);--mut:light-dark(#5f6b52,#a3ae95);
+  --line:light-dark(#dfe6d3,#2d3923);--brand:#93c04e;--deep:light-dark(#2f4a12,#c9e59c);--head:#2f4a12;
+  --neg:light-dark(#b3261e,#ff9f94);--negbg:light-dark(#fde4e1,#3d1d1a);--off:light-dark(#eceee8,#262c21);--sp:light-dark(#fff3cd,#3a3214)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--head);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:12px}
+header img{height:36px;flex:none;width:auto;background:#fff;border-radius:10px;padding:4px 8px}
+header h1{margin:0;font-size:clamp(18px,5.2vw,22px);white-space:nowrap;line-height:1.05;font-weight:800;letter-spacing:-.01em}
+header .meta{font-size:13px;opacity:.85;white-space:nowrap}
+header>div{flex:1}
+#net{flex:none;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;background:#ffffff22;white-space:nowrap}
+#net.off{background:#fde4e1;color:#8a1c14}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px max(16px,env(safe-area-inset-left)) 8px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.bar input,.bar select{width:100%;font:16px system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.chip{flex:none;font:600 14px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 12px;min-height:44px}
+.chip[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+main{padding:12px max(16px,env(safe-area-inset-left)) 32px;max-width:1240px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.t{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.t b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mut);font-weight:600}
+.t span{display:block;font-size:clamp(14px,4.3vw,22px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.t.main{grid-column:1/-1;border-left:6px solid var(--brand)}
+.t.main span{font-size:clamp(28px,8vw,36px);color:var(--deep)}
+.t.rep{grid-column:1/-1;border-left:6px solid var(--neg);text-align:left;font:inherit;color:inherit;cursor:pointer}
+.t.rep span,.t .neg{color:var(--neg)}
+.t.main span.neg{color:var(--neg)}
+.t.rep[aria-pressed=true]{background:var(--negbg)}
+.t small{color:var(--mut);font-size:13px}
+.sum{color:var(--mut);font-size:13px;margin:10px 2px 0}
+h2{font-size:20px;margin:22px 2px 8px;color:var(--deep);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+h2 small{font-size:13px;color:var(--mut);font-weight:500}
+.grid{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis{grid-template-columns:repeat(5,minmax(0,1fr))}.t.main,.t.rep{grid-column:auto}}
+@media(min-width:1080px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.c.off{opacity:.62}
+.c h3{margin:0;font-size:16px;line-height:1.25}
+.c .s{color:var(--mut);font-size:13px;margin-top:2px}
+.nums{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:end;margin-top:10px}
+.big{font-size:28px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big small{font-size:13px;font-weight:600;color:var(--mut);margin-left:3px}
+.pr{text-align:right;font-size:14px;color:var(--mut);white-space:nowrap}
+.pr b{color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums}
+.det{margin-top:8px;font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:2px 12px}
+.det span{white-space:nowrap}
+.neg{color:var(--neg)}
+.bd{display:inline-block;font:700 11px system-ui,sans-serif;border-radius:999px;padding:2px 8px;margin:4px 6px 0 0;background:var(--off);color:var(--mut)}
+.bd.w{background:var(--negbg);color:var(--neg)}.bd.y{background:var(--sp);color:light-dark(#7a5a00,#f0d27a)}
+.empty{padding:40px 16px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px;margin-top:16px}
+.more{display:block;width:100%;margin-top:12px;min-height:44px;font:600 15px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--deep);border-radius:10px}
+footer{color:var(--mut);font-size:12px;padding:0 max(16px,env(safe-area-inset-left)) 24px;max-width:1240px;margin:0 auto}
+#load{padding:60px 16px;text-align:center;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="Ayvú">
+  <div><h1>Stock en el Galpón</h1><div class="meta" id="fecha">Cargando…</div></div>
+  <span id="net">En línea</span>
+</header>
+<div class="bar" role="search">
+  <input type="search" id="q" placeholder="Buscar producto o principio activo" aria-label="Buscar">
+  <div class="two">
+    <select id="fam" aria-label="Familia"></select>
+    <select id="marca" aria-label="Marca"></select>
+  </div>
+  <div class="chips">
+    <button class="chip" id="cStock" aria-pressed="false">Con stock</button>
+    <button class="chip" id="cRep" aria-pressed="false">A reponer</button>
+    <button class="chip" id="cSP" aria-pressed="false">Sin precio</button>
+    <button class="chip" id="cReset">Limpiar</button>
+  </div>
+</div>
+<main>
+  <div id="load">Cargando el stock…</div>
+  <div class="kpis" id="kpis" hidden>
+    <div class="t main"><b>= Stock neto</b><span id="kNeto"></span><small id="kScope"></small></div>
+    <div class="t"><b>Stock físico</b><span id="kFis"></span></div>
+    <div class="t"><b>− Comprometido</b><span id="kCom"></span></div>
+    <div class="t"><b>+ Solicitado</b><span id="kSol"></span></div>
+    <button class="t rep" id="kRep" aria-pressed="false"><b>A reponer / comprar</b><span id="kRepV"></span><small id="kRepN"></small></button>
+  </div>
+  <div class="sum" id="sum"></div>
+  <div id="out"></div>
+</main>
+<footer>Stock neto = stock real − comprometido + solicitado (órdenes de venta de Synagro, depósitos Propio y Consignado Lincoln/Pehuajó y Cruces y Ajustes). Precios contado u$s de la lista PRECIO CONTADO AYVU. El stock negativo resta en la valorización. Sin internet, la app muestra los últimos datos guardados.</footer>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(v,d=2)=>v.toLocaleString('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const qf=v=>Number.isInteger(v)?v.toLocaleString('es-AR'):nf(v);
+const st={fam:'',marca:'',q:'',solo:false,rep:false,sp:false,lim:{}};
+let ROWS=[],FAMS=[];
+try{const s=JSON.parse(localStorage.getItem('stockApp')||'null');if(s){st.fam=s.fam||'';st.marca=s.marca||'';st.solo=!!s.solo}}catch(e){}
+function net(){const on=navigator.onLine;$('net').textContent=on?'En línea':'Sin conexión';$('net').className=on?'':'off'}
+addEventListener('online',()=>{net();load()});addEventListener('offline',net);net();
+async function load(){
+  try{
+    const r=await fetch('data.json',{cache:'no-store'});
+    if(!r.ok)throw new Error(r.status);
+    start(await r.json());
+  }catch(e){
+    try{const c=await caches.match('data.json');if(c){start(await c.json());return}}catch(_){}
+    if(!ROWS.length)$('load').textContent='No hay datos guardados todavía. Abrí la app una vez con internet.';
+  }
+}
+function start(d){
+  ROWS=d.rows||[];FAMS=[...new Set(ROWS.map(r=>r.f))];
+  const marcas=[...new Set(ROWS.map(r=>r.m).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  if(!FAMS.includes(st.fam))st.fam='';if(!marcas.includes(st.marca))st.marca='';
+  $('fam').innerHTML='<option value="">Todas las familias</option>'+FAMS.map(f=>'<option>'+esc(f)+'</option>').join('');
+  $('marca').innerHTML='<option value="">Todas las marcas</option>'+marcas.map(m=>'<option>'+esc(m)+'</option>').join('');
+  $('fecha').textContent='Synagro · '+(d.fecha||'—');
+  $('load').hidden=true;$('kpis').hidden=false;render();
+}
+const val=r=>r.v!=null?r.v:(r.pr==null||r.q==null?null:r.q*r.pr);
+function card(r){
+  const off=r.q!=null&&(r.q<=0||r.o==='Vencido');let b='';
+  if(r.o==='Vencido')b+='<span class="bd w">Vencido</span>';else if(r.q==null)b+='<span class="bd">A confirmar</span>';else if(r.q<0)b+='<span class="bd w">Stock negativo</span>';else if(r.q===0)b+='<span class="bd">Sin stock</span>';
+  if(r.sp)b+='<span class="bd y">Sin precio</span>';
+  const q=r.q==null?'—':(r.q<0?'<span class="neg">−'+qf(-r.q)+'</span>':qf(r.q));
+  const v=val(r);
+  let det='';
+  if(r.sr!=null){det+='<span>Real '+qf(r.sr)+'</span>';if(r.cm)det+='<span class="neg">Comprom. −'+qf(r.cm)+'</span>';if(r.so)det+='<span>+'+qf(r.so)+' solicitado</span>'}
+  if(r.d)det+='<span>Dosis '+esc(String(r.d).replace(/(\d)\.(\d)/g,'$1,$2'))+(r.per&&r.per!=='ha'&&r.per!=='none'?' c/'+esc(r.per):'')+'</span>';
+  if(r.c!=null)det+='<span>Costo dosis u$s '+nf(r.c)+'</span>';
+  return '<article class="c'+(off?' off':'')+'"><h3>'+esc(r.p)+'</h3><div class="s">'+[r.a,r.m].filter(Boolean).map(esc).join(' · ')+'</div>'+(b?'<div>'+b+'</div>':'')
+   +'<div class="nums"><div class="big">'+q+'<small>'+esc(r.u)+'</small></div><div class="pr">'+(r.pr==null?'Sin precio':'u$s <b>'+nf(r.pr)+'</b> /un')+(v!=null&&r.q?'<br>Valor <b'+(v<0?' class="neg"':'')+'>'+(v<0?'−':'')+nf(Math.abs(v),0)+'</b>':'')+'</div></div>'
+   +(det?'<div class="det">'+det+'</div>':'')+'</article>';
+}
+function render(){
+  try{localStorage.setItem('stockApp',JSON.stringify({fam:st.fam,marca:st.marca,solo:st.solo}))}catch(e){}
+  $('fam').value=st.fam;$('marca').value=st.marca;
+  $('cStock').setAttribute('aria-pressed',st.solo);$('cRep').setAttribute('aria-pressed',st.rep);$('cSP').setAttribute('aria-pressed',st.sp);$('kRep').setAttribute('aria-pressed',st.rep);
+  const vis=ROWS.filter(r=>(!st.fam||r.f===st.fam)&&(!st.marca||r.m===st.marca)&&(!st.solo||(r.q!=null&&r.q>0&&r.o!=='Vencido'))&&(!st.q||(r.p+' '+(r.a||'')+' '+(r.m||'')).toLowerCase().includes(st.q))&&(!st.sp||r.sp)&&(!st.rep||(r.q!=null&&r.q<0)));
+  const seen=new Set();let tot=0,fis=0,com=0,sol=0,rep=0,nrep=0;
+  vis.forEach(r=>{if(r.q==null||(r.pr==null&&r.v==null))return;const k=r.p+'|'+r.m;if(seen.has(k))return;seen.add(k);const v=val(r);
+    if(r.sr!=null){fis+=r.sr*r.pr;com+=r.cm*r.pr;sol+=r.so*r.pr}else fis+=v;if(r.q<0){rep+=v;nrep++}tot+=v});
+  const u=v=>(v<0?'−':'')+'u$s '+nf(Math.abs(v),0);
+  $('kNeto').textContent=u(tot);$('kNeto').className=tot<0?'neg':'';$('kFis').textContent=u(fis);$('kCom').textContent=u(com);$('kSol').textContent=u(sol);$('kRepV').textContent=u(-rep);
+  $('kRepN').textContent=nrep+' productos con stock neto negativo';
+  $('kScope').textContent=[st.fam||'Todas las familias',st.marca||'todas las marcas'].concat(st.q?['“'+st.q+'”']:[]).join(' · ');
+  $('sum').textContent=vis.length+' productos · '+vis.filter(r=>r.q>0).length+' con stock';
+  if(!vis.length){$('out').innerHTML='<div class="empty">No hay productos con estos filtros. Tocá “Limpiar”.</div>';return}
+  let h='';
+  if(st.rep){const rs=vis.slice().sort((a,b)=>(val(a)||0)-(val(b)||0));h='<h2>A reponer / comprar<small>ordenado por valor faltante</small></h2><div class="grid">'+rs.map(card).join('')+'</div>'}
+  else FAMS.forEach(f=>{const rs=vis.filter(r=>r.f===f);if(!rs.length)return;const lim=st.lim[f]||40;
+    const fv=rs.reduce((s,r)=>s+((r.f==='Herbicidas'&&r.p==='PARAQUAT PLUS')?0:(val(r)||0)),0);
+    h+='<h2>'+esc(f)+'<small>'+rs.length+' productos · <span'+(fv<0?' class="neg"':'')+'>'+u(fv)+'</span></small></h2><div class="grid">'+rs.slice(0,lim).map(card).join('')+'</div>'+(rs.length>lim?'<button class="more" data-f="'+esc(f)+'">Ver '+(rs.length-lim)+' más de '+esc(f)+'</button>':'')});
+  $('out').innerHTML=h;
+}
+$('out').addEventListener('click',e=>{const b=e.target.closest('.more');if(b){st.lim[b.dataset.f]=1e9;render()}});
+$('fam').onchange=e=>{st.fam=e.target.value;render();scrollTo(0,0)};
+$('marca').onchange=e=>{st.marca=e.target.value;render()};
+$('q').oninput=e=>{st.q=e.target.value.trim().toLowerCase();render()};
+$('cStock').onclick=()=>{st.solo=!st.solo;render()};
+$('cRep').onclick=$('kRep').onclick=()=>{st.rep=!st.rep;render()};
+$('cSP').onclick=()=>{st.sp=!st.sp;render()};
+$('cReset').onclick=()=>{Object.assign(st,{fam:'',marca:'',q:'',solo:false,rep:false,sp:false,lim:{}});$('q').value='';render()};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+load();
+}
+</script>
+</body>
+</html>
