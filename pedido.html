@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Orden de pedido · Ayvú</title>
+<meta name="theme-color" content="#2f4a12">
+<link rel="icon" href="https://gsere-design.github.io/stock-ayvu/icon-192.png">
+<style>
+/* Orden de pedido: misma libreta de galpón que la app de stock.
+   El comercial elige cliente, suma insumos (precio automático), pone cantidades y cómo se entrega,
+   ve el flyer de "Pedido de insumos" y lo manda a logística. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f7ee,#11160c);--card:light-dark(#fff,#1a2213);--ink:light-dark(#1f2a14,#e9efe0);--mut:light-dark(#5f6b52,#a3ae95);
+  --line:light-dark(#dfe6d3,#2d3923);--brand:#93c04e;--deep:light-dark(#2f4a12,#c9e59c);--head:#2f4a12;
+  --neg:light-dark(#b3261e,#ff9f94);--negbg:light-dark(#fde4e1,#3d1d1a);--sp:light-dark(#fff3cd,#3a3214)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+header{background:var(--head);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:12px}
+header img{height:36px;flex:none;width:auto;background:#fff;border-radius:10px;padding:4px 8px}
+header h1{margin:0;font-size:clamp(18px,5.2vw,22px);line-height:1.05;font-weight:800}
+header .meta{font-size:13px;opacity:.85}
+header>div{flex:1}
+header a{color:#fff;font-size:14px;font-weight:700;text-decoration:none;background:#ffffff22;border-radius:999px;padding:6px 12px;white-space:nowrap}
+main{padding:12px max(16px,env(safe-area-inset-left)) 24px;max-width:760px;margin:0 auto;display:grid;gap:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+h2{margin:0 0 10px;font-size:17px;color:var(--deep);display:flex;align-items:baseline;gap:8px}
+h2 .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--deep);color:var(--bg);font-size:13px;flex:none}
+h2 small{margin-left:auto;font-size:13px;color:var(--mut);font-weight:500}
+label{display:block;font-size:13px;color:var(--mut);font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+textarea{min-height:84px;resize:vertical}
+button{font:600 15px system-ui,sans-serif;cursor:pointer}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.res{list-style:none;margin:6px 0 0;padding:0;border:1px solid var(--line);border-radius:10px;max-height:320px;overflow:auto;background:var(--card)}
+.res:empty{display:none}
+.res li button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;color:var(--ink);font-weight:500}
+.res li:last-child button{border-bottom:0}
+.res li button b{display:block;font-weight:700}
+.res li button span{font-size:13px;color:var(--mut)}
+.res li button:hover,.res li button:focus{background:var(--bg)}
+.sel{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:10px;padding:10px 12px;border-left:6px solid var(--brand)}
+.sel div{flex:1}.sel b{display:block;font-size:17px}.sel span{font-size:13px;color:var(--mut)}
+.link{background:none;border:0;color:var(--deep);text-decoration:underline;padding:4px;min-height:32px}
+.it{border-top:1px solid var(--line);padding:12px 0 4px}
+.it:first-of-type{border-top:0;padding-top:4px}
+.it .top{display:flex;gap:8px;align-items:flex-start}
+.it .top div{flex:1}
+.it h3{margin:0;font-size:16px;line-height:1.25}
+.it .s{font-size:13px;color:var(--mut)}
+.x{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--neg);font-size:20px;line-height:1}
+.row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end;margin-top:6px}
+.row label{margin:0 0 4px}
+.qty{display:flex}
+.qty input{text-align:right;font-weight:700;border-radius:10px 0 0 10px}
+.qty span{display:grid;place-items:center;padding:0 8px;border:1px solid var(--line);border-left:0;border-radius:0 10px 10px 0;font-size:12px;color:var(--mut);background:var(--card)}
+.sub{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;padding-bottom:10px;white-space:nowrap}
+.warn{font-size:13px;color:var(--neg);margin-top:4px}
+.ok{font-size:13px;color:var(--mut);margin-top:4px}
+.tot{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--brand);margin-top:10px;padding-top:10px}
+.tot b{font-size:22px;color:var(--deep);font-variant-numeric:tabular-nums}
+.empty{color:var(--mut);font-size:14px;padding:6px 0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{min-height:48px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px}
+.seg button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:var(--bg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.act{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--card);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+.act button{flex:1;max-width:360px;min-height:50px;border-radius:12px;border:1px solid var(--deep);background:var(--card);color:var(--deep)}
+.act button.pri{background:var(--deep);color:var(--bg)}
+.act button:disabled{opacity:.45;cursor:default}
+dialog{border:0;padding:0;border-radius:14px;width:min(700px,96vw);max-height:92vh;background:#D6E4D6}
+dialog::backdrop{background:#0008}
+.dlgbar{position:sticky;top:0;display:flex;gap:8px;padding:10px;background:var(--card);border-bottom:1px solid var(--line)}
+.dlgbar button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--deep);background:var(--card);color:var(--deep)}
+.dlgbar button.pri{background:var(--deep);color:var(--bg)}
+#fly{padding:16px 10px}
+.msg{border-radius:12px;padding:14px;font-size:15px}
+.msg.good{background:light-dark(#e6f2d6,#22301a);border:1px solid var(--brand)}
+.msg.bad{background:var(--negbg);color:var(--neg)}
+#load{padding:50px 16px;text-align:center;color:var(--mut)}
+@media print{body{background:#fff;padding:0}header,main,.act,.dlgbar{display:none!important}dialog{position:static;display:block;width:auto;max-height:none;background:#fff}#fly{padding:0}}
+</style>
+</head>
+<body>
+<header>
+  <img src="https://gsere-design.github.io/stock-ayvu/logo.png" alt="Ayvú">
+  <div><h1>Orden de pedido</h1><div class="meta" id="meta">Cargando…</div></div>
+  <a href="index.html" id="volver">Stock</a>
+</header>
+<div id="load">Cargando clientes e insumos…</div>
+<main id="app" hidden>
+  <div id="aviso"></div>
+  <section aria-labelledby="h1c">
+    <h2 id="h1c"><span class="n">1</span>Cliente</h2>
+    <div id="cliSel"></div>
+    <div id="cliBox">
+      <input type="search" id="cliQ" placeholder="Buscar por nombre, código o localidad" aria-label="Buscar cliente" autocomplete="off">
+      <ul class="res" id="cliRes"></ul>
+    </div>
+  </section>
+  <section aria-labelledby="h2i">
+    <h2 id="h2i"><span class="n">2</span>Insumos<small id="nItems"></small></h2>
+    <div id="items"></div>
+    <label for="artQ">Agregar insumo</label>
+    <input type="search" id="artQ" placeholder="Buscar producto, principio activo o marca" autocomplete="off">
+    <ul class="res" id="artRes"></ul>
+    <div class="tot"><span>Total (u$s, sin IVA)</span><b id="total">u$s 0,00</b></div>
+  </section>
+  <section aria-labelledby="h3e">
+    <h2 id="h3e"><span class="n">3</span>Entrega</h2>
+    <div class="seg" role="group" aria-label="Modalidad">
+      <button id="mEnt" aria-pressed="true">Entrega en campo</button>
+      <button id="mRet" aria-pressed="false">Retira de IBU</button>
+    </div>
+    <div class="two">
+      <div id="lugarBox"><label for="lugar">Campo / lugar de entrega</label><input id="lugar" placeholder="Ej.: Campo La Esperanza, Pasteur"></div>
+      <div><label for="fEnt">Fecha</label><input type="date" id="fEnt"></div>
+    </div>
+    <label for="obs">Observaciones</label>
+    <textarea id="obs" placeholder="Dónde se entrega, horario, contacto en el campo, si lo retira un camión del cliente…"></textarea>
+    <div class="two">
+      <div><label for="vend">Comercial</label><select id="vend"></select></div>
+      <div><label for="cond">Condición</label><input id="cond" placeholder="Ej.: Contado, 30 días, canje"></div>
+    </div>
+  </section>
+</main>
+<div class="act" id="act" hidden>
+  <button id="bVer">Ver flyer</button>
+  <button class="pri" id="bEnv">Enviar a logística</button>
+</div>
+<dialog id="dlg" aria-label="Flyer del pedido">
+  <div class="dlgbar"><button id="dCer">Volver</button><button id="dImp">Imprimir / PDF</button><button class="pri" id="dEnv">Enviar a logística</button></div>
+  <div id="fly"></div>
+</dialog>
+<script>
+{
+// Corre dentro del script de Google de Ayvú (apps-script/): ahí trae los clientes y manda el mail.
+// Abierta desde GitHub sirve solo de vista previa (sin clientes ni envío).
+const GAS=typeof google!=='undefined'&&google.script&&google.script.run;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(v,d=2)=>(+v||0).toLocaleString('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const qf=v=>Number.isInteger(v)?v.toLocaleString('es-AR'):nf(v);
+const num=s=>{s=String(s??'').trim();if(!s)return null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:null};
+const fold=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const UN={LTS:'L',KGS:'kg',UN:'un',PACK:'pack',BOLSAS:'bolsas'};
+const UNL={LTS:'Litros',KGS:'Kilos',UN:'Unidades',PACK:'Packs',BOLSAS:'Bolsas'};
+let CLI=[],ART=[],VEND=[],USER='',LOGO='https://gsere-design.github.io/stock-ayvu/logo.png';
+const blank=()=>({cli:null,items:[],modo:'entrega',lugar:'',fecha:'',obs:'',vend:'',cond:''});
+let P=blank();
+try{const s=JSON.parse(localStorage.getItem('pedidoBorrador')||'null');if(s&&s.items)P=Object.assign(blank(),s)}catch(e){}
+const save=()=>{try{localStorage.setItem('pedidoBorrador',JSON.stringify(P));if(P.vend)localStorage.setItem('pedidoVend',P.vend)}catch(e){}};
+
+async function load(){
+  try{
+    let d;
+    if(GAS)d=await new Promise((ok,ko)=>google.script.run.withSuccessHandler(ok).withFailureHandler(ko).datos());
+    else{const a=await fetch('data.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('data.json '+r.status);return r.json()});
+      let c=[];try{const r=await fetch('clientes.json',{cache:'no-store'});if(r.ok)c=(await r.json()).clientes||[]}catch(_){}
+      d={stock:a,clientes:c}}
+    start(d);
+  }catch(e){$('load').textContent='No se pudieron cargar los datos ('+(e.message||e)+'). Probá de nuevo con internet.'}
+}
+function start(d){
+  ART=(d.stock.rows||[]).map((r,i)=>({i,p:r.p,a:r.a||'',m:r.m||'',u:r.u,pr:r.pr,q:r.q,k:(r.k||[])[0]??'',f:r.f,o:r.o,t:fold(r.p+' '+(r.a||'')+' '+(r.m||'')+' '+(r.k||[]).join(' '))}));
+  CLI=(d.clientes||[]).map(c=>({c:c.c,n:c.n,l:c.l||'',v:c.v||'',t:fold(c.n+' '+c.c+' '+(c.l||''))}));
+  VEND=[...new Set(CLI.map(c=>c.v).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  USER=d.usuario||'';if(d.logo){LOGO=d.logo;document.querySelector('header img').src=LOGO}
+  $('vend').innerHTML='<option value="">Elegí…</option>'+VEND.map(v=>'<option>'+esc(v)+'</option>').join('');
+  if(!P.vend)P.vend=localStorage.getItem('pedidoVend')||'';
+  P.items=P.items.filter(it=>ART.some(a=>a.p===it.p));
+  $('meta').textContent=CLI.length.toLocaleString('es-AR')+' clientes · '+ART.length+' insumos · precios contado u$s';
+  if(!GAS)$('aviso').innerHTML='<div class="msg bad">Vista previa: la orden de pedido de verdad se abre desde el botón de la app de stock, con tu mail de Ayvú. Desde acá no se envía a logística.</div>';
+  $('load').hidden=true;$('app').hidden=false;$('act').hidden=false;
+  ['lugar','fecha','obs','vend','cond'].forEach(k=>{const el=$(k==='fecha'?'fEnt':k);el.value=P[k]||'';el.oninput=el.onchange=()=>{P[k]=el.value;save()}});
+  render();
+}
+function render(){
+  // cliente
+  if(P.cli){$('cliSel').innerHTML='<div class="sel"><div><b>'+esc(P.cli.n)+'</b><span>Cód. '+esc(P.cli.c)+(P.cli.l?' · '+esc(P.cli.l):'')+(P.cli.v?' · '+esc(P.cli.v):'')+'</span></div><button class="link" id="cliCh">Cambiar</button></div>';$('cliBox').hidden=true;$('cliCh').onclick=()=>{P.cli=null;save();render();$('cliQ').focus()}}
+  else{$('cliSel').innerHTML='';$('cliBox').hidden=false}
+  // ítems
+  const h=P.items.map((it,j)=>{const q=num(it.qty),pr=num(it.pr),sub=(q||0)*(pr||0);const a=ART.find(x=>x.p===it.p)||{};const st='<div id="w'+j+'">'+stockMsg(it)+'</div>';
+    return '<div class="it"><div class="top"><div><h3>'+esc(it.p)+'</h3><div class="s">'+[it.k!==''?'Cód. '+esc(it.k):'',esc(a.a),esc(a.m)].filter(Boolean).join(' · ')+'</div></div><button class="x" data-del="'+j+'" aria-label="Quitar '+esc(it.p)+'">×</button></div>'
+     +'<div class="row"><div><label for="q'+j+'">Cantidad</label><div class="qty"><input id="q'+j+'" inputmode="decimal" data-q="'+j+'" value="'+esc(it.qty)+'" placeholder="0"><span>'+esc(UN[it.u]||it.u)+'</span></div></div>'
+     +'<div><label for="p'+j+'">u$s / '+esc(UN[it.u]||it.u)+'</label><input id="p'+j+'" inputmode="decimal" data-p="'+j+'" value="'+esc(it.pr)+'"'+(it.pr0==null?' placeholder="Sin precio"':'')+'></div>'
+     +'<div class="sub" id="s'+j+'">u$s '+nf(sub)+'</div></div>'+st+'</div>'}).join('');
+  $('items').innerHTML=h||'<div class="empty">Todavía no agregaste insumos.</div>';
+  $('nItems').textContent=P.items.length?P.items.length+(P.items.length===1?' insumo':' insumos'):'';
+  totals();
+  $('mEnt').setAttribute('aria-pressed',P.modo==='entrega');$('mRet').setAttribute('aria-pressed',P.modo==='retira');$('lugarBox').hidden=P.modo!=='entrega';
+  $('vend').value=P.vend||'';
+}
+function stockMsg(it){const a=ART.find(x=>x.p===it.p)||{};const q=num(it.qty);let st='';
+  if(a.q!=null){const sq=(a.q<0?'−'+qf(-a.q):qf(a.q))+' '+esc(UN[a.u]||a.u);st=q&&q>a.q?'<div class="warn">Pedís más de lo disponible: stock neto '+sq+'</div>':'<div class="ok">Stock neto '+sq+'</div>'}
+  if(a.o==='Vencido')st+='<div class="warn">Producto vencido</div>';return st}
+function totals(){let t=0;P.items.forEach((it,j)=>{const s=(num(it.qty)||0)*(num(it.pr)||0);t+=s;const e=$('s'+j);if(e)e.textContent='u$s '+nf(s)});$('total').textContent='u$s '+nf(t);return t}
+function list(el,arr,fmt){el.innerHTML=arr.map((x,i)=>'<li><button data-i="'+i+'">'+fmt(x)+'</button></li>').join('')}
+let cliHits=[],artHits=[];
+$('cliQ').oninput=e=>{const q=fold(e.target.value.trim());if(!q){$('cliRes').innerHTML='';return}const w=q.split(/\s+/);cliHits=CLI.filter(c=>w.every(x=>c.t.includes(x))).slice(0,30);
+  list($('cliRes'),cliHits,c=>'<b>'+esc(c.n)+'</b><span>Cód. '+esc(c.c)+(c.l?' · '+esc(c.l):'')+(c.v?' · '+esc(c.v):'')+'</span>');if(!cliHits.length)$('cliRes').innerHTML='<li><button disabled><span>Sin resultados</span></button></li>'};
+$('cliRes').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const c=cliHits[b.dataset.i];P.cli={c:c.c,n:c.n,l:c.l,v:c.v};if(c.v&&!P.vend)P.vend=c.v;$('cliQ').value='';$('cliRes').innerHTML='';save();render()};
+$('artQ').oninput=e=>{const q=fold(e.target.value.trim());if(!q){$('artRes').innerHTML='';return}const w=q.split(/\s+/);artHits=ART.filter(a=>w.every(x=>a.t.includes(x))).slice(0,25);
+  list($('artRes'),artHits,a=>'<b>'+esc(a.p)+'</b><span>'+[esc(a.m),a.pr==null?'Sin precio':'u$s '+nf(a.pr)+' /'+esc(UN[a.u]||a.u),a.q==null?'':'stock '+(a.q<0?'−'+qf(-a.q):qf(a.q))].filter(Boolean).join(' · ')+'</span>');if(!artHits.length)$('artRes').innerHTML='<li><button disabled><span>Sin resultados</span></button></li>'};
+$('artRes').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const a=artHits[b.dataset.i];
+  if(!P.items.some(it=>it.p===a.p))P.items.push({p:a.p,k:a.k,u:a.u,qty:'',pr:a.pr==null?'':String(a.pr).replace('.',','),pr0:a.pr});
+  $('artQ').value='';$('artRes').innerHTML='';save();render();const j=P.items.findIndex(it=>it.p===a.p);const el=$('q'+j);if(el)el.focus()};
+$('items').oninput=e=>{const t=e.target;if(t.dataset.q!=null){const it=P.items[t.dataset.q];it.qty=t.value;$('w'+t.dataset.q).innerHTML=stockMsg(it)}else if(t.dataset.p!=null){P.items[t.dataset.p].pr=t.value}else return;save();totals()};
+$('items').onclick=e=>{const b=e.target.closest('[data-del]');if(b){P.items.splice(+b.dataset.del,1);save();render()}};
+$('mEnt').onclick=()=>{P.modo='entrega';save();render()};
+$('mRet').onclick=()=>{P.modo='retira';save();render()};
+
+function falta(){const f=[];if(!P.cli)f.push('elegí el cliente');if(!P.items.length)f.push('agregá al menos un insumo');else if(P.items.some(it=>!(num(it.qty)>0)))f.push('completá las cantidades');if(P.modo==='entrega'&&!P.lugar.trim()&&!P.obs.trim())f.push('poné dónde se entrega');if(!P.vend)f.push('elegí el comercial');return f}
+function hoy(){return new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date())}
+const fFecha=s=>s?s.split('-').reverse().join('/'):'';
+
+// Flyer "Pedido de insumos" (mismo formato que los flyers de pedido de Claude), con estilos en línea para que se vea bien en el mail.
+function flyer(o){
+  const G='#1E6B22',A='#5FAD45',GOLD='#F9A825',MUT='#5A6A5A',BOR='#D4E4D4',SUR='#F4F7F4',ALT='#EEF4EE';
+  const OS="font-family:Oswald,'Arial Narrow',Arial,sans-serif;";
+  let tot=0;
+  const rows=o.items.map((it,i)=>{const q=num(it.qty)||0,pr=num(it.pr);const s=pr==null?null:q*pr;if(s)tot+=s;
+    return '<tr style="background:'+(i%2?ALT:'#fff')+'"><td style="padding:9px 8px;border-bottom:1px solid '+BOR+'"><div style="font-weight:600;color:#1A1A1A">'+esc(it.p)+'</div><div style="font-size:11px;color:'+MUT+'">'+(it.k!==''?'Cód. '+esc(it.k):'')+'</div></td>'
+     +'<td style="padding:9px 8px;border-bottom:1px solid '+BOR+';text-align:right;white-space:nowrap"><span style="'+OS+'font-size:18px;font-weight:700;color:'+G+'">'+esc(qf(q))+' '+esc(UN[it.u]||it.u)+'</span><span style="display:block;font-size:11px;color:'+MUT+'">'+esc(UNL[it.u]||it.u)+'</span></td>'
+     +'<td style="padding:9px 8px;border-bottom:1px solid '+BOR+';text-align:right;white-space:nowrap;color:'+MUT+';font-size:13px">'+(pr==null?'—':nf(pr))+'</td>'
+     +'<td style="padding:9px 8px;border-bottom:1px solid '+BOR+';text-align:right;white-space:nowrap;font-weight:700">'+(s==null?'—':nf(s))+'</td></tr>'}).join('');
+  const th='font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:'+MUT+';font-weight:600;padding:6px 8px;border-bottom:1px solid '+BOR+';';
+  const lbl='font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.6)';
+  const val=OS+'font-size:19px;font-weight:600;color:#fff;letter-spacing:.03em';
+  const modo=o.modo==='retira'?'Retira de IBU':'Entrega en campo';
+  const donde=o.modo==='retira'?'IBU':(o.lugar||'');
+  return '<div style="background:#fff;max-width:660px;margin:0 auto;border-radius:10px;overflow:hidden;box-shadow:0 6px 28px rgba(0,0,0,.2);font-family:Inter,Arial,sans-serif;color:#1A1A1A">'
+   +'<table role="presentation" width="100%" style="border-collapse:collapse;border-bottom:3px solid '+G+'"><tr><td style="padding:18px 24px"><img src="'+esc(o.logo)+'" alt="Ayvú" height="60" style="height:60px;width:auto;display:block"></td>'
+   +'<td style="padding:18px 24px;text-align:right"><div style="font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:'+MUT+'">Documento</div><div style="'+OS+'font-size:21px;font-weight:600;color:'+G+';letter-spacing:.07em;text-transform:uppercase">Pedido de Insumos</div></td></tr></table>'
+   +'<div style="background:'+G+';padding:12px 24px"><table role="presentation" style="border-collapse:collapse"><tr>'
+   +'<td style="padding-right:24px;vertical-align:top"><div style="'+lbl+'">Cliente</div><div style="'+val+'">'+esc(o.cli.n)+'</div></td>'
+   +'<td style="padding-right:24px;vertical-align:top"><div style="'+lbl+'">Código</div><div style="'+val+'">'+esc(o.cli.c)+'</div></td>'
+   +'<td style="vertical-align:top"><div style="'+lbl+'">Comercial</div><div style="'+val+'">'+esc(o.vend)+'</div></td></tr></table></div>'
+   +'<div style="padding:18px 24px"><table role="presentation" width="100%" style="border-collapse:collapse;border-bottom:2px solid '+A+';margin-bottom:12px"><tr>'
+   +'<td style="padding-bottom:8px"><span style="background:'+G+';color:#fff;'+OS+'font-size:12px;font-weight:600;letter-spacing:.1em;padding:3px 10px;border-radius:4px;text-transform:uppercase">Pedido</span> <span style="'+OS+'font-size:17px;font-weight:700;color:'+G+'">'+esc(o.nro||'Nº al enviar')+'</span></td>'
+   +'<td style="padding-bottom:8px;text-align:right;font-size:13px;color:'+MUT+'">'+esc(o.fecha)+'</td></tr></table>'
+   +'<table width="100%" style="border-collapse:collapse;font-size:14px"><thead><tr style="background:'+SUR+'"><th style="'+th+'text-align:left">Artículo</th><th style="'+th+'text-align:right">Cantidad</th><th style="'+th+'text-align:right">u$s/un</th><th style="'+th+'text-align:right">Subtotal</th></tr></thead><tbody>'+rows+'</tbody>'
+   +'<tfoot><tr><td colspan="3" style="padding:10px 8px;text-align:right;font-size:12px;color:'+MUT+';text-transform:uppercase;letter-spacing:.1em">Total u$s (sin IVA)'+(o.cond?' · '+esc(o.cond):'')+'</td><td style="padding:10px 8px;text-align:right;'+OS+'font-size:19px;font-weight:700;color:'+G+';white-space:nowrap">'+nf(tot)+'</td></tr></tfoot></table>'
+   +(o.obs?'<div style="margin-top:12px;background:'+SUR+';border-left:4px solid '+A+';border-radius:6px;padding:10px 12px"><div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:'+MUT+';margin-bottom:3px">Observaciones</div><div style="white-space:pre-wrap;font-size:14px">'+esc(o.obs)+'</div></div>':'')
+   +'</div><div style="background:'+G+';padding:20px 24px;text-align:center">'
+   +'<div style="font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:rgba(255,255,255,.6);margin-bottom:4px">Modalidad de entrega</div>'
+   +'<div style="'+OS+'font-size:16px;font-weight:500;color:rgba(255,255,255,.85);letter-spacing:.11em;text-transform:uppercase">'+esc(modo)+(o.fEnt?' · '+esc(fFecha(o.fEnt)):'')+'</div>'
+   +(donde?'<div style="'+OS+'font-size:28px;font-weight:700;color:'+GOLD+';letter-spacing:.07em;text-transform:uppercase;margin-top:3px">'+esc(donde)+'</div>':'')
+   +'</div></div>';
+}
+function datos(nro){return {nro,fecha:hoy(),cli:P.cli,items:P.items.map(it=>({p:it.p,k:it.k,u:it.u,qty:it.qty,pr:it.pr})),modo:P.modo,lugar:P.lugar.trim(),fEnt:P.fecha,obs:P.obs.trim(),vend:P.vend,cond:P.cond.trim(),logo:LOGO}}
+function ver(){const f=falta();if(f.length){alerta(f);return}$('fly').innerHTML=flyer(datos(''));$('dEnv').disabled=$('bEnv').disabled;$('dlg').showModal()}
+function alerta(f){$('aviso').innerHTML='<div class="msg bad">Antes de seguir: '+esc(f.join(', '))+'.</div>';scrollTo({top:0,behavior:'smooth'})}
+let enviando=false;
+async function enviar(){
+  const f=falta();if(f.length){if($('dlg').open)$('dlg').close();alerta(f);return}
+  if(enviando)return;
+  const d=datos('');const total=P.items.reduce((s,it)=>s+(num(it.qty)||0)*(num(it.pr)||0),0);
+  const asunto='Pedido de insumos · '+P.cli.n+' · '+(P.modo==='retira'?'Retira de IBU':'Entrega '+(P.lugar||''));
+  if(!GAS){compartir(d,asunto);return}
+  enviando=true;$('bEnv').disabled=$('dEnv').disabled=true;$('bEnv').textContent=$('dEnv').textContent='Enviando…';
+  try{
+    const html=flyer(Object.assign({},d,{nro:'%%NRO%%',logo:'cid:logo'}));
+    const nro=await new Promise((ok,ko)=>google.script.run.withSuccessHandler(ok).withFailureHandler(ko).enviarPedido(d,asunto,total,html));
+    if($('dlg').open)$('dlg').close();
+    const cli=P.cli.n;P=Object.assign(blank(),{vend:P.vend});save();render();['lugar','fEnt','obs','cond'].forEach(k=>$(k).value='');
+    $('aviso').innerHTML='<div class="msg good"><b>Pedido '+esc(nro)+' enviado a logística.</b><br>'+esc(cli)+' · u$s '+nf(total)+'. Te llega una copia por mail y quedó en la planilla de pedidos.</div>';scrollTo({top:0,behavior:'smooth'});
+  }catch(e){if($('dlg').open)$('dlg').close();$('aviso').innerHTML='<div class="msg bad">No se pudo enviar: '+esc(e.message||e)+'. El pedido sigue cargado; probá de nuevo.</div>';scrollTo({top:0,behavior:'smooth'})}
+  enviando=false;$('bEnv').disabled=$('dEnv').disabled=false;$('bEnv').textContent=$('dEnv').textContent='Enviar a logística';
+}
+function compartir(d,asunto){
+  const t=[asunto,'','Cliente: '+d.cli.n+' (cód. '+d.cli.c+')','Comercial: '+d.vend,'']
+    .concat(d.items.map(it=>'• '+it.p+(it.k!==''?' (cód. '+it.k+')':'')+': '+it.qty+' '+(UN[it.u]||it.u)+(it.pr?' a u$s '+it.pr:'')))
+    .concat(['','Total u$s '+nf(d.items.reduce((s,it)=>s+(num(it.qty)||0)*(num(it.pr)||0),0)),(d.modo==='retira'?'Retira de IBU':'Entrega en campo: '+d.lugar)+(d.fEnt?' · '+fFecha(d.fEnt):''),d.cond?'Condición: '+d.cond:'',d.obs?'Observaciones: '+d.obs:'']).filter(x=>x!=null).join('\n');
+  if(navigator.share)navigator.share({title:asunto,text:t}).catch(()=>{});
+  else location.href='mailto:?subject='+encodeURIComponent(asunto)+'&body='+encodeURIComponent(t);
+}
+$('bVer').onclick=ver;$('bEnv').onclick=enviar;$('dEnv').onclick=enviar;
+$('dCer').onclick=()=>$('dlg').close();$('dImp').onclick=()=>print();
+if(GAS){$('volver').href='https://gsere-design.github.io/stock-ayvu/';$('volver').target='_top'}
+load();
+}
+</script>
+</body>
+</html>
