@@ -16,7 +16,7 @@ Qué hace:
 3. Reemplazá el contenido de `appsscript.json` por el de este repo, y el de `Código.gs` por `apps-script/Code.gs`.
 4. Arriba de `Code.gs`, `LOGISTICA` ya tiene a mgadea y rgaina; agregá en `COPIA` a quien quieras que reciba todos los pedidos.
 5. **+ Archivo → HTML**, nombre `Pedido` (sin .html) y pegá todo el contenido de `pedido.html` de este repo.
-6. Elegí la función `probar` y tocá **Ejecutar**. Aceptá los permisos (BigQuery, mail, planillas). En el registro tiene que decir "1251 clientes…".
+6. Elegí la función `probar` y tocá **Ejecutar**. Aceptá los permisos (BigQuery, mail, planillas). En el registro tiene que decir "1251 clientes, … artículos, cotización …".
 7. **Implementar → Nueva implementación → Aplicación web**:
    - Ejecutar como: **Yo**
    - Quién tiene acceso: **Cualquier usuario de Ayvú** (tu dominio)

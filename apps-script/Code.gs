@@ -24,20 +24,67 @@ function doGet() {
 
 function datos() {
   const stock = JSON.parse(UrlFetchApp.fetch(APP + 'data.json?t=' + Date.now()).getContentText());
-  return { stock: stock, clientes: clientes_(), usuario: Session.getActiveUser().getEmail(), logo: APP + 'logo.png' };
+  const maestros = maestros_();
+  return { stock: stock, clientes: maestros.clientes, articulos: maestros.articulos, cotizacion: maestros.cotizacion,
+           usuario: Session.getActiveUser().getEmail(), logo: APP + 'logo.png' };
 }
 
-// Clientes de SYNAgro: código, nombre, localidad y vendedor. Se guardan 6 horas en caché.
-function clientes_() {
-  const cache = CacheService.getScriptCache();
-  const n = cache.get('cli_n');
-  if (n) {
-    const partes = cache.getAll(Array.from({ length: +n }, (_, i) => 'cli_' + i));
-    const txt = Array.from({ length: +n }, (_, i) => partes['cli_' + i]).join('');
-    if (txt && Object.keys(partes).length === +n) return JSON.parse(txt);
+function consulta_(sql) {
+  let r = BigQuery.Jobs.query({ query: sql, useLegacySql: false, timeoutMs: 30000 }, PROYECTO_BQ);
+  const job = r.jobReference;
+  while (!r.jobComplete) { Utilities.sleep(500); r = BigQuery.Jobs.getQueryResults(PROYECTO_BQ, job.jobId, { location: job.location }); }
+  let rows = r.rows || [], tok = r.pageToken;
+  while (tok) {
+    const p = BigQuery.Jobs.getQueryResults(PROYECTO_BQ, job.jobId, { pageToken: tok, location: job.location });
+    rows = rows.concat(p.rows || []); tok = p.pageToken;
   }
+  return rows.map(x => x.f.map(c => c.v));
+}
+
+// Clientes, artículos (envase, unidad, IVA) y cotización del dólar de SYNAgro. Se guardan 6 horas en caché.
+function maestros_() {
+  const cache = CacheService.getScriptCache();
+  const n = cache.get('m_n');
+  if (n) {
+    const keys = Array.from({ length: +n }, (_, i) => 'm_' + i), partes = cache.getAll(keys);
+    if (Object.keys(partes).length === +n) return JSON.parse(keys.map(k => partes[k]).join(''));
+  }
+  const out = { clientes: clientes_(), articulos: articulos_(), cotizacion: cotizacion_() };
+  const txt = JSON.stringify(out), TAM = 90000, obj = {};
+  for (let i = 0; i * TAM < txt.length; i++) obj['m_' + i] = txt.slice(i * TAM, (i + 1) * TAM);
+  obj.m_n = String(Object.keys(obj).length);
+  cache.putAll(obj, 21600);
+  return out;
+}
+
+function articulos_() {
   const sql = `
-    SELECT c.codigo AS c, TRIM(c.nombre) AS n, l.nombre AS l, v.nombre AS v
+    WITH iva AS (
+      SELECT articulo_id, database_id, ARRAY_AGG(iva_porcentaje ORDER BY original_id DESC LIMIT 1)[OFFSET(0)] iva
+      FROM \`synagrosa.synagro_bi.fact_ordenes_venta_items\` WHERE iva_porcentaje IS NOT NULL GROUP BY 1, 2)
+    SELECT a.codigo, a.denominacion, c.denominacion, a.contenedor_cantidad, u.denominacion, iva.iva
+    FROM \`synagrosa.synagro_bi.articulos\` a
+    LEFT JOIN \`synagrosa.synagro_bi.articulo_contendedores\` c ON c.id = a.articulo_contenedor_id AND c.database_id = a.database_id
+    LEFT JOIN \`synagrosa.synagro_bi.articulo_unidades_medida\` u ON u.id = a.articulo_unidad_medida_id AND u.database_id = a.database_id
+    LEFT JOIN iva ON iva.articulo_id = a.id AND iva.database_id = a.database_id
+    WHERE a.database_id = ${BASE_SYNAGRO}`;
+  const m = {};
+  consulta_(sql).forEach(r => { m[r[0]] = { d: r[1], ct: r[2] || '', cc: +r[3] || 0, um: r[4] || '', iva: r[5] == null ? 21 : +r[5] }; });
+  return m;
+}
+
+function cotizacion_() {
+  const r = consulta_(`
+    SELECT CAST(c.fecha AS STRING), c.valor_venta FROM \`synagrosa.synagro_bi.cotizaciones\` c
+    JOIN \`synagrosa.synagro_bi.monedas\` m ON m.id = c.moneda_id AND m.database_id = c.database_id
+    WHERE c.database_id = ${BASE_SYNAGRO} AND m.nombre LIKE 'D%lar%' ORDER BY c.fecha DESC LIMIT 1`);
+  return r.length ? { f: r[0][0], v: +r[0][1] } : null;
+}
+
+// Clientes de SYNAgro: código, nombre, CUIT, localidad y vendedor; primero los que compraron.
+function clientes_() {
+  const sql = `
+    SELECT c.codigo, TRIM(c.nombre) AS n, l.nombre, v.nombre, c.cuit
     FROM \`synagrosa.synagro_bi.clientes\` c
     LEFT JOIN \`synagrosa.synagro_bi.localidades\` l ON l.id = c.localidad_id AND l.database_id = c.database_id
     LEFT JOIN \`synagrosa.synagro_bi.vendedores\` v ON v.id = c.vendedor_id AND v.database_id = c.database_id
@@ -48,20 +95,7 @@ function clientes_() {
       GROUP BY 1, 2) a ON a.cliente_id = c.id AND a.database_id = c.database_id
     WHERE c.database_id = ${BASE_SYNAGRO}
     ORDER BY a.ult IS NULL, n`;
-  let r = BigQuery.Jobs.query({ query: sql, useLegacySql: false, timeoutMs: 30000 }, PROYECTO_BQ);
-  const job = r.jobReference;
-  while (!r.jobComplete) { Utilities.sleep(500); r = BigQuery.Jobs.getQueryResults(PROYECTO_BQ, job.jobId, { location: job.location }); }
-  let rows = r.rows || [], tok = r.pageToken;
-  while (tok) {
-    const p = BigQuery.Jobs.getQueryResults(PROYECTO_BQ, job.jobId, { pageToken: tok, location: job.location });
-    rows = rows.concat(p.rows || []); tok = p.pageToken;
-  }
-  const out = rows.map(x => ({ c: +x.f[0].v, n: x.f[1].v, l: x.f[2].v || '', v: x.f[3].v || '' }));
-  const txt = JSON.stringify(out), TAM = 90000, obj = {};
-  for (let i = 0; i * TAM < txt.length; i++) obj['cli_' + i] = txt.slice(i * TAM, (i + 1) * TAM);
-  obj.cli_n = String(Object.keys(obj).length);
-  cache.putAll(obj, 21600);
-  return out;
+  return consulta_(sql).map(r => ({ c: +r[0], n: r[1], l: r[2] || '', v: r[3] || '', cuit: r[4] || '' }));
 }
 
 function enviarPedido(d, asunto, total, html) {
@@ -95,7 +129,10 @@ function enviarPedido(d, asunto, total, html) {
   return nro;
 }
 
-// Planilla "Pedidos Ayvú" en el Drive de quien publica: un renglón por insumo, para pasar a orden de venta.
+// Planilla "Pedidos Ayvú" en el Drive de quien publica: un renglón por ítem, con las mismas columnas que la OV de SYNAgro.
+const COLS = ['Pedido', 'Fecha', 'Cargó', 'Vendedor', 'Cód. cliente', 'Cliente', 'CUIT', 'Unidad de negocio', 'Moneda', 'Cotización',
+  'Lista de precios', 'Condición de venta', 'Nº Ord. Compra', 'Observaciones OV', 'Cód. Art.', 'Artículo', 'Cant. Cont.', 'Contenedor', 'U. Med.',
+  'Cantidad', 'Precio', '% Bonif.', 'Subtotal s/IVA', '% IVA', 'Importe IVA', 'Subtotal c/IVA', 'Fecha entrega', 'Total pedido c/IVA', 'Estado', 'OV SYNAgro'];
 function registrar_(nro, d, total, usuario) {
   const props = PropertiesService.getScriptProperties();
   let id = props.getProperty('planilla'), ss;
@@ -103,17 +140,20 @@ function registrar_(nro, d, total, usuario) {
   if (!ss) {
     ss = SpreadsheetApp.create('Pedidos Ayvú');
     const h = ss.getSheets()[0].setName('Pedidos');
-    h.appendRow(['Pedido', 'Fecha', 'Cargó', 'Comercial', 'Cód. cliente', 'Cliente', 'Modalidad', 'Lugar', 'Fecha entrega', 'Condición', 'Observaciones',
-      'Cód. artículo', 'Artículo', 'Cantidad', 'Unidad', 'u$s/un', 'Subtotal u$s', 'Total pedido u$s', 'Estado', 'OV SYNAgro']);
-    h.setFrozenRows(1); h.getRange(1, 1, 1, 20).setFontWeight('bold').setBackground('#1E6B22').setFontColor('#ffffff');
+    h.appendRow(COLS);
+    h.setFrozenRows(1); h.getRange(1, 1, 1, COLS.length).setFontWeight('bold').setBackground('#1E6B22').setFontColor('#ffffff');
     props.setProperty('planilla', ss.getId());
   }
   const sh = ss.getSheetByName('Pedidos') || ss.getSheets()[0];
   const num = s => { s = String(s == null ? '' : s).trim(); if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.'); const n = parseFloat(s); return isFinite(n) ? n : ''; };
+  const obsOV = [d.modo === 'retira' ? 'Retira de IBU' : 'Entrega en campo' + (d.lugar ? ': ' + d.lugar : ''), d.obs].filter(String).join('. ');
   const filas = d.items.map(it => {
-    const q = num(it.qty), pr = num(it.pr);
-    return [nro, new Date(), usuario, d.vend, d.cli.c, d.cli.n, d.modo === 'retira' ? 'Retira de IBU' : 'Entrega en campo', d.lugar || '', d.fEnt || '',
-      d.cond || '', d.obs || '', it.k, it.p, q, it.u, pr, q !== '' && pr !== '' ? q * pr : '', total, 'Pendiente', ''];
+    const q = num(it.qty), pr = num(it.pr), b = num(it.bon) || 0, iva = it.iva == null ? 21 : +it.iva;
+    const neto = q !== '' && pr !== '' ? Math.round(q * pr * (1 - b / 100) * 100) / 100 : '';
+    const imp = neto !== '' ? Math.round(neto * iva) / 100 : '';
+    return [nro, new Date(), usuario, d.vend, d.cli.c, d.cli.n, d.cli.cuit || '', d.un, 'Dólar', d.cot ? d.cot.v : '',
+      'PRECIO CONTADO AYVU', d.cond, d.oc || '', obsOV, it.k, it.d || it.p, it.cc && q !== '' ? Math.round(q / it.cc * 100) / 100 : '', it.ct || '', it.u,
+      q, pr, b, neto, iva, imp, neto !== '' ? neto + imp : '', d.fEnt || '', total, 'Pendiente', ''];
   });
   sh.getRange(sh.getLastRow() + 1, 1, filas.length, filas[0].length).setValues(filas);
 }
@@ -121,12 +161,12 @@ function registrar_(nro, d, total, usuario) {
 function textoPlano_(nro, d, total) {
   return ['Pedido de insumos ' + nro, 'Cliente: ' + d.cli.n + ' (cód. ' + d.cli.c + ')', 'Comercial: ' + d.vend, '']
     .concat(d.items.map(it => '- ' + it.p + (it.k !== '' ? ' (cód. ' + it.k + ')' : '') + ': ' + it.qty + ' ' + it.u + (it.pr ? ' a u$s ' + it.pr : '')))
-    .concat(['', 'Total u$s ' + Number(total).toFixed(2), (d.modo === 'retira' ? 'Retira de IBU' : 'Entrega en campo: ' + (d.lugar || '')) + (d.fEnt ? ' · ' + d.fEnt : ''),
+    .concat(['', 'Total u$s con IVA ' + Number(total).toFixed(2), 'Vendedor: ' + d.vend + ' · ' + d.un + ' · ' + d.cond + (d.oc ? ' · OC ' + d.oc : ''), (d.modo === 'retira' ? 'Retira de IBU' : 'Entrega en campo: ' + (d.lugar || '')) + (d.fEnt ? ' · ' + d.fEnt : ''),
       d.cond ? 'Condición: ' + d.cond : '', d.obs ? 'Observaciones: ' + d.obs : '']).join('\n');
 }
 
 // Para probar desde el editor: corré esta función una vez y aceptá los permisos.
 function probar() {
-  const c = clientes_();
-  Logger.log(c.length + ' clientes; primero: ' + JSON.stringify(c[0]));
+  const m = maestros_();
+  Logger.log(m.clientes.length + ' clientes, ' + Object.keys(m.articulos).length + ' artículos, cotización ' + JSON.stringify(m.cotizacion));
 }

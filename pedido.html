@@ -50,7 +50,7 @@ button{font:600 15px system-ui,sans-serif;cursor:pointer}
 .it h3{margin:0;font-size:16px;line-height:1.25}
 .it .s{font-size:13px;color:var(--mut)}
 .x{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--neg);font-size:20px;line-height:1}
-.row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end;margin-top:6px}
+.row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.7fr);gap:8px;align-items:end;margin-top:6px}
 .row label{margin:0 0 4px}
 .qty{display:flex}
 .qty input{text-align:right;font-weight:700;border-radius:10px 0 0 10px}
@@ -58,6 +58,10 @@ button{font:600 15px system-ui,sans-serif;cursor:pointer}
 .sub{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;padding-bottom:10px;white-space:nowrap}
 .warn{font-size:13px;color:var(--neg);margin-top:4px}
 .ok{font-size:13px;color:var(--mut);margin-top:4px}
+.sums{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin-top:10px;font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+.sums span:nth-child(even){text-align:right}
+.info{margin:10px 0 0;font-size:13px;color:var(--mut)}
+.env{font-size:13px;color:var(--mut);margin-top:4px}
 .tot{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--brand);margin-top:10px;padding-top:10px}
 .tot b{font-size:22px;color:var(--deep);font-variant-numeric:tabular-nums}
 .empty{color:var(--mut);font-size:14px;padding:6px 0}
@@ -105,7 +109,8 @@ dialog::backdrop{background:#0008}
     <label for="artQ">Agregar insumo</label>
     <input type="search" id="artQ" placeholder="Buscar producto, principio activo o marca" autocomplete="off">
     <ul class="res" id="artRes"></ul>
-    <div class="tot"><span>Total (u$s, sin IVA)</span><b id="total">u$s 0,00</b></div>
+    <div class="sums"><span>Neto gravado</span><span id="tNeto">u$s 0,00</span><span>IVA</span><span id="tIva">u$s 0,00</span></div>
+    <div class="tot"><span>Total con IVA</span><b id="total">u$s 0,00</b></div>
   </section>
   <section aria-labelledby="h3e">
     <h2 id="h3e"><span class="n">3</span>Entrega</h2>
@@ -119,10 +124,18 @@ dialog::backdrop{background:#0008}
     </div>
     <label for="obs">Observaciones</label>
     <textarea id="obs" placeholder="Dónde se entrega, horario, contacto en el campo, si lo retira un camión del cliente…"></textarea>
+  </section>
+  <section aria-labelledby="h4v">
+    <h2 id="h4v"><span class="n">4</span>Datos de la venta</h2>
     <div class="two">
-      <div><label for="vend">Comercial</label><select id="vend"></select></div>
-      <div><label for="cond">Condición</label><input id="cond" placeholder="Ej.: Contado, 30 días, canje"></div>
+      <div><label for="vend">Vendedor</label><select id="vend"></select></div>
+      <div><label for="un">Unidad de negocio</label><select id="un"><option value="">Elegí…</option><option>Lincoln</option><option value="Pehuajo">Pehuajó</option></select></div>
     </div>
+    <div class="two">
+      <div><label for="cond">Condición de venta</label><input id="cond" list="conds" placeholder="CONTADO"><datalist id="conds"><option>CONTADO</option><option>30 DIAS</option><option>60 DIAS</option><option>90 DIAS</option><option>CANJE</option></datalist></div>
+      <div><label for="oc">Nº orden de compra del cliente</label><input id="oc" placeholder="Opcional"></div>
+    </div>
+    <p class="info" id="info">Moneda dólar · Lista PRECIO CONTADO AYVU</p>
   </section>
 </main>
 <div class="act" id="act" hidden>
@@ -135,7 +148,7 @@ dialog::backdrop{background:#0008}
 </dialog>
 <script>
 {
-// Corre dentro del script de Google de Ayvú (apps-script/): ahí trae los clientes y manda el mail.
+// Corre dentro del script de Google de Ayvú (apps-script/): ahí trae clientes, envases, IVA y cotización, y manda el mail.
 // Abierta desde GitHub sirve solo de vista previa (sin clientes ni envío).
 const GAS=typeof google!=='undefined'&&google.script&&google.script.run;
 const $=id=>document.getElementById(id);
@@ -146,11 +159,13 @@ const num=s=>{s=String(s??'').trim();if(!s)return null;if(s.includes(','))s=s.re
 const fold=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const UN={LTS:'L',KGS:'kg',UN:'un',PACK:'pack',BOLSAS:'bolsas'};
 const UNL={LTS:'Litros',KGS:'Kilos',UN:'Unidades',PACK:'Packs',BOLSAS:'Bolsas'};
-let CLI=[],ART=[],VEND=[],USER='',LOGO='https://gsere-design.github.io/stock-ayvu/logo.png';
-const blank=()=>({cli:null,items:[],modo:'entrega',lugar:'',fecha:'',obs:'',vend:'',cond:''});
+const ENV={BIDON:'bidones',BOLSA:'bolsas',CAJA:'cajas',BIG:'big bags',TAMBOR:'tambores',BOTELLA:'botellas'};
+const plural=c=>{const k=fold(c).toUpperCase().replace(/[^A-Z]/g,'');for(const x in ENV)if(k.startsWith(x))return ENV[x];return fold(c)+'s'};
+let CLI=[],ART=[],VEND=[],AI={},COT=null,USER='',LOGO='https://gsere-design.github.io/stock-ayvu/logo.png';
+const blank=()=>({cli:null,items:[],modo:'entrega',lugar:'',fecha:'',obs:'',vend:'',cond:'CONTADO',un:'',oc:''});
 let P=blank();
 try{const s=JSON.parse(localStorage.getItem('pedidoBorrador')||'null');if(s&&s.items)P=Object.assign(blank(),s)}catch(e){}
-const save=()=>{try{localStorage.setItem('pedidoBorrador',JSON.stringify(P));if(P.vend)localStorage.setItem('pedidoVend',P.vend)}catch(e){}};
+const save=()=>{try{localStorage.setItem('pedidoBorrador',JSON.stringify(P));if(P.vend)localStorage.setItem('pedidoVend',P.vend);if(P.un)localStorage.setItem('pedidoUN',P.un)}catch(e){}};
 
 async function load(){
   try{
@@ -162,86 +177,102 @@ async function load(){
     start(d);
   }catch(e){$('load').textContent='No se pudieron cargar los datos ('+(e.message||e)+'). Probá de nuevo con internet.'}
 }
+// Datos de SYNAgro del artículo (envase, IVA) según el primer código del renglón.
+const info=k=>AI[k]||{};
 function start(d){
+  AI=d.articulos||{};COT=d.cotizacion||null;
   ART=(d.stock.rows||[]).map((r,i)=>({i,p:r.p,a:r.a||'',m:r.m||'',u:r.u,pr:r.pr,q:r.q,k:(r.k||[])[0]??'',f:r.f,o:r.o,t:fold(r.p+' '+(r.a||'')+' '+(r.m||'')+' '+(r.k||[]).join(' '))}));
-  CLI=(d.clientes||[]).map(c=>({c:c.c,n:c.n,l:c.l||'',v:c.v||'',t:fold(c.n+' '+c.c+' '+(c.l||''))}));
+  CLI=(d.clientes||[]).map(c=>({c:c.c,n:c.n,l:c.l||'',v:c.v||'',cuit:c.cuit||'',t:fold(c.n+' '+c.c+' '+(c.l||'')+' '+(c.cuit||''))}));
   VEND=[...new Set(CLI.map(c=>c.v).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
   USER=d.usuario||'';if(d.logo){LOGO=d.logo;document.querySelector('header img').src=LOGO}
   $('vend').innerHTML='<option value="">Elegí…</option>'+VEND.map(v=>'<option>'+esc(v)+'</option>').join('');
   if(!P.vend)P.vend=localStorage.getItem('pedidoVend')||'';
+  if(!P.un)P.un=localStorage.getItem('pedidoUN')||'';
   P.items=P.items.filter(it=>ART.some(a=>a.p===it.p));
   $('meta').textContent=CLI.length.toLocaleString('es-AR')+' clientes · '+ART.length+' insumos · precios contado u$s';
+  $('info').textContent='Moneda dólar · Lista PRECIO CONTADO AYVU'+(COT?' · Cotización '+nf(COT.v)+' ('+fFecha(COT.f)+')':'');
   if(!GAS)$('aviso').innerHTML='<div class="msg bad">Vista previa: la orden de pedido de verdad se abre desde el botón de la app de stock, con tu mail de Ayvú. Desde acá no se envía a logística.</div>';
   $('load').hidden=true;$('app').hidden=false;$('act').hidden=false;
-  ['lugar','fecha','obs','vend','cond'].forEach(k=>{const el=$(k==='fecha'?'fEnt':k);el.value=P[k]||'';el.oninput=el.onchange=()=>{P[k]=el.value;save()}});
+  [['lugar','lugar'],['fecha','fEnt'],['obs','obs'],['vend','vend'],['cond','cond'],['un','un'],['oc','oc']].forEach(([k,id])=>{const el=$(id);el.value=P[k]||'';el.oninput=el.onchange=()=>{P[k]=el.value;save()}});
   render();
 }
+const calc=it=>{const q=num(it.qty)||0,pr=num(it.pr),b=num(it.bon)||0,iv=it.iva??21;const neto=pr==null?0:q*pr*(1-b/100);return {q,pr,b,iv,neto,iva:neto*iv/100}};
+function envTxt(it){const q=num(it.qty);if(!it.ct||!it.cc)return '';const n=q?q/it.cc:0;
+  return esc(it.ct.charAt(0)+it.ct.slice(1).toLowerCase())+' x '+qf(it.cc)+' '+esc(UN[it.u]||it.u)+(q?' · <b>'+(Number.isInteger(+n.toFixed(4))?qf(+n.toFixed(4)):'≈ '+nf(n,1))+' '+esc(plural(it.ct))+'</b>':'')
+   +(q&&!Number.isInteger(+n.toFixed(4))?' <span class="neg">(no da envases enteros)</span>':'')}
 function render(){
-  // cliente
-  if(P.cli){$('cliSel').innerHTML='<div class="sel"><div><b>'+esc(P.cli.n)+'</b><span>Cód. '+esc(P.cli.c)+(P.cli.l?' · '+esc(P.cli.l):'')+(P.cli.v?' · '+esc(P.cli.v):'')+'</span></div><button class="link" id="cliCh">Cambiar</button></div>';$('cliBox').hidden=true;$('cliCh').onclick=()=>{P.cli=null;save();render();$('cliQ').focus()}}
+  if(P.cli){$('cliSel').innerHTML='<div class="sel"><div><b>'+esc(P.cli.n)+'</b><span>Cód. '+esc(P.cli.c)+(P.cli.cuit?' · CUIT '+esc(P.cli.cuit):'')+(P.cli.l?' · '+esc(P.cli.l):'')+(P.cli.v?' · '+esc(P.cli.v):'')+'</span></div><button class="link" id="cliCh">Cambiar</button></div>';$('cliBox').hidden=true;$('cliCh').onclick=()=>{P.cli=null;save();render();$('cliQ').focus()}}
   else{$('cliSel').innerHTML='';$('cliBox').hidden=false}
-  // ítems
-  const h=P.items.map((it,j)=>{const q=num(it.qty),pr=num(it.pr),sub=(q||0)*(pr||0);const a=ART.find(x=>x.p===it.p)||{};const st='<div id="w'+j+'">'+stockMsg(it)+'</div>';
+  const h=P.items.map((it,j)=>{const a=ART.find(x=>x.p===it.p)||{};const c=calc(it);const u=esc(UN[it.u]||it.u);
     return '<div class="it"><div class="top"><div><h3>'+esc(it.p)+'</h3><div class="s">'+[it.k!==''?'Cód. '+esc(it.k):'',esc(a.a),esc(a.m)].filter(Boolean).join(' · ')+'</div></div><button class="x" data-del="'+j+'" aria-label="Quitar '+esc(it.p)+'">×</button></div>'
-     +'<div class="row"><div><label for="q'+j+'">Cantidad</label><div class="qty"><input id="q'+j+'" inputmode="decimal" data-q="'+j+'" value="'+esc(it.qty)+'" placeholder="0"><span>'+esc(UN[it.u]||it.u)+'</span></div></div>'
-     +'<div><label for="p'+j+'">u$s / '+esc(UN[it.u]||it.u)+'</label><input id="p'+j+'" inputmode="decimal" data-p="'+j+'" value="'+esc(it.pr)+'"'+(it.pr0==null?' placeholder="Sin precio"':'')+'></div>'
-     +'<div class="sub" id="s'+j+'">u$s '+nf(sub)+'</div></div>'+st+'</div>'}).join('');
+     +'<div class="row"><div><label for="q'+j+'">Cantidad</label><div class="qty"><input id="q'+j+'" inputmode="decimal" data-f="qty" data-j="'+j+'" value="'+esc(it.qty)+'" placeholder="0"><span>'+u+'</span></div></div>'
+     +'<div><label for="p'+j+'">u$s / '+u+'</label><input id="p'+j+'" inputmode="decimal" data-f="pr" data-j="'+j+'" value="'+esc(it.pr)+'"'+(it.pr0==null?' placeholder="Sin precio"':'')+'></div>'
+     +'<div><label for="b'+j+'">% Bonif.</label><input id="b'+j+'" inputmode="decimal" data-f="bon" data-j="'+j+'" value="'+esc(it.bon||'')+'" placeholder="0"></div></div>'
+     +'<div class="env" id="e'+j+'">'+envTxt(it)+'</div>'
+     +'<div class="sub" id="s'+j+'"></div><div id="w'+j+'">'+stockMsg(it)+'</div></div>'}).join('');
   $('items').innerHTML=h||'<div class="empty">Todavía no agregaste insumos.</div>';
   $('nItems').textContent=P.items.length?P.items.length+(P.items.length===1?' insumo':' insumos'):'';
   totals();
   $('mEnt').setAttribute('aria-pressed',P.modo==='entrega');$('mRet').setAttribute('aria-pressed',P.modo==='retira');$('lugarBox').hidden=P.modo!=='entrega';
-  $('vend').value=P.vend||'';
+  $('vend').value=P.vend||'';$('un').value=P.un||'';
 }
 function stockMsg(it){const a=ART.find(x=>x.p===it.p)||{};const q=num(it.qty);let st='';
   if(a.q!=null){const sq=(a.q<0?'−'+qf(-a.q):qf(a.q))+' '+esc(UN[a.u]||a.u);st=q&&q>a.q?'<div class="warn">Pedís más de lo disponible: stock neto '+sq+'</div>':'<div class="ok">Stock neto '+sq+'</div>'}
   if(a.o==='Vencido')st+='<div class="warn">Producto vencido</div>';return st}
-function totals(){let t=0;P.items.forEach((it,j)=>{const s=(num(it.qty)||0)*(num(it.pr)||0);t+=s;const e=$('s'+j);if(e)e.textContent='u$s '+nf(s)});$('total').textContent='u$s '+nf(t);return t}
+function totals(){let n=0,i=0;P.items.forEach((it,j)=>{const c=calc(it);n+=c.neto;i+=c.iva;const e=$('s'+j);if(e)e.textContent='Subtotal u$s '+nf(c.neto)+' + IVA '+qf(c.iv)+'%'});
+  $('tNeto').textContent='u$s '+nf(n);$('tIva').textContent='u$s '+nf(i);$('total').textContent='u$s '+nf(n+i);return {neto:n,iva:i,total:n+i}}
 function list(el,arr,fmt){el.innerHTML=arr.map((x,i)=>'<li><button data-i="'+i+'">'+fmt(x)+'</button></li>').join('')}
 let cliHits=[],artHits=[];
 $('cliQ').oninput=e=>{const q=fold(e.target.value.trim());if(!q){$('cliRes').innerHTML='';return}const w=q.split(/\s+/);cliHits=CLI.filter(c=>w.every(x=>c.t.includes(x))).slice(0,30);
   list($('cliRes'),cliHits,c=>'<b>'+esc(c.n)+'</b><span>Cód. '+esc(c.c)+(c.l?' · '+esc(c.l):'')+(c.v?' · '+esc(c.v):'')+'</span>');if(!cliHits.length)$('cliRes').innerHTML='<li><button disabled><span>Sin resultados</span></button></li>'};
-$('cliRes').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const c=cliHits[b.dataset.i];P.cli={c:c.c,n:c.n,l:c.l,v:c.v};if(c.v&&!P.vend)P.vend=c.v;$('cliQ').value='';$('cliRes').innerHTML='';save();render()};
+$('cliRes').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const c=cliHits[b.dataset.i];P.cli={c:c.c,n:c.n,l:c.l,v:c.v,cuit:c.cuit};if(c.v&&!P.vend)P.vend=c.v;$('cliQ').value='';$('cliRes').innerHTML='';save();render()};
 $('artQ').oninput=e=>{const q=fold(e.target.value.trim());if(!q){$('artRes').innerHTML='';return}const w=q.split(/\s+/);artHits=ART.filter(a=>w.every(x=>a.t.includes(x))).slice(0,25);
   list($('artRes'),artHits,a=>'<b>'+esc(a.p)+'</b><span>'+[esc(a.m),a.pr==null?'Sin precio':'u$s '+nf(a.pr)+' /'+esc(UN[a.u]||a.u),a.q==null?'':'stock '+(a.q<0?'−'+qf(-a.q):qf(a.q))].filter(Boolean).join(' · ')+'</span>');if(!artHits.length)$('artRes').innerHTML='<li><button disabled><span>Sin resultados</span></button></li>'};
-$('artRes').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const a=artHits[b.dataset.i];
-  if(!P.items.some(it=>it.p===a.p))P.items.push({p:a.p,k:a.k,u:a.u,qty:'',pr:a.pr==null?'':String(a.pr).replace('.',','),pr0:a.pr});
+$('artRes').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const a=artHits[b.dataset.i];const x=info(a.k);
+  if(!P.items.some(it=>it.p===a.p))P.items.push({p:a.p,k:a.k,u:a.u,qty:'',pr:a.pr==null?'':String(a.pr).replace('.',','),pr0:a.pr,bon:'',iva:x.iva??21,ct:x.ct||'',cc:x.cc||0,d:x.d||''});
   $('artQ').value='';$('artRes').innerHTML='';save();render();const j=P.items.findIndex(it=>it.p===a.p);const el=$('q'+j);if(el)el.focus()};
-$('items').oninput=e=>{const t=e.target;if(t.dataset.q!=null){const it=P.items[t.dataset.q];it.qty=t.value;$('w'+t.dataset.q).innerHTML=stockMsg(it)}else if(t.dataset.p!=null){P.items[t.dataset.p].pr=t.value}else return;save();totals()};
+$('items').oninput=e=>{const t=e.target;if(!t.dataset.f)return;const j=t.dataset.j,it=P.items[j];it[t.dataset.f]=t.value;
+  if(t.dataset.f==='qty'){$('w'+j).innerHTML=stockMsg(it);$('e'+j).innerHTML=envTxt(it)}save();totals()};
 $('items').onclick=e=>{const b=e.target.closest('[data-del]');if(b){P.items.splice(+b.dataset.del,1);save();render()}};
 $('mEnt').onclick=()=>{P.modo='entrega';save();render()};
 $('mRet').onclick=()=>{P.modo='retira';save();render()};
 
-function falta(){const f=[];if(!P.cli)f.push('elegí el cliente');if(!P.items.length)f.push('agregá al menos un insumo');else if(P.items.some(it=>!(num(it.qty)>0)))f.push('completá las cantidades');if(P.modo==='entrega'&&!P.lugar.trim()&&!P.obs.trim())f.push('poné dónde se entrega');if(!P.vend)f.push('elegí el comercial');return f}
+function falta(){const f=[];if(!P.cli)f.push('elegí el cliente');if(!P.items.length)f.push('agregá al menos un insumo');else{if(P.items.some(it=>!(num(it.qty)>0)))f.push('completá las cantidades');if(P.items.some(it=>num(it.pr)==null))f.push('poné el precio de los insumos sin precio')}
+  if(P.modo==='entrega'&&!P.lugar.trim()&&!P.obs.trim())f.push('poné dónde se entrega');if(!P.vend)f.push('elegí el vendedor');if(!P.un)f.push('elegí la unidad de negocio');if(!P.cond.trim())f.push('poné la condición de venta');return f}
 function hoy(){return new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date())}
-const fFecha=s=>s?s.split('-').reverse().join('/'):'';
+const fFecha=s=>s?String(s).split('-').reverse().join('/'):'';
 
-// Flyer "Pedido de insumos" (mismo formato que los flyers de pedido de Claude), con estilos en línea para que se vea bien en el mail.
+// Flyer "Pedido de Insumos" (mismo formato que los flyers de pedido de Claude), con estilos en línea para que se vea bien en el mail.
 function flyer(o){
   const G='#1E6B22',A='#5FAD45',GOLD='#F9A825',MUT='#5A6A5A',BOR='#D4E4D4',SUR='#F4F7F4',ALT='#EEF4EE';
   const OS="font-family:Oswald,'Arial Narrow',Arial,sans-serif;";
-  let tot=0;
-  const rows=o.items.map((it,i)=>{const q=num(it.qty)||0,pr=num(it.pr);const s=pr==null?null:q*pr;if(s)tot+=s;
-    return '<tr style="background:'+(i%2?ALT:'#fff')+'"><td style="padding:9px 8px;border-bottom:1px solid '+BOR+'"><div style="font-weight:600;color:#1A1A1A">'+esc(it.p)+'</div><div style="font-size:11px;color:'+MUT+'">'+(it.k!==''?'Cód. '+esc(it.k):'')+'</div></td>'
-     +'<td style="padding:9px 8px;border-bottom:1px solid '+BOR+';text-align:right;white-space:nowrap"><span style="'+OS+'font-size:18px;font-weight:700;color:'+G+'">'+esc(qf(q))+' '+esc(UN[it.u]||it.u)+'</span><span style="display:block;font-size:11px;color:'+MUT+'">'+esc(UNL[it.u]||it.u)+'</span></td>'
-     +'<td style="padding:9px 8px;border-bottom:1px solid '+BOR+';text-align:right;white-space:nowrap;color:'+MUT+';font-size:13px">'+(pr==null?'—':nf(pr))+'</td>'
-     +'<td style="padding:9px 8px;border-bottom:1px solid '+BOR+';text-align:right;white-space:nowrap;font-weight:700">'+(s==null?'—':nf(s))+'</td></tr>'}).join('');
+  let tn=0,ti=0;
+  const td='padding:9px 6px;border-bottom:1px solid '+BOR+';';
+  const rows=o.items.map((it,i)=>{const c=calc(it);tn+=c.neto;ti+=c.iva;const ne=it.cc?c.q/it.cc:0;
+    return '<tr style="background:'+(i%2?ALT:'#fff')+'"><td style="'+td+'"><div style="font-weight:600;color:#1A1A1A">'+esc(it.p)+'</div><div style="font-size:11px;color:'+MUT+'">'+(it.k!==''?'Cód. '+esc(it.k):'')+'</div>'+(it.ct?'<div style="margin-top:3px"><span style="display:inline-block;background:'+SUR+';border:1px solid '+BOR+';border-radius:3px;padding:1px 5px;font-size:10px;color:'+MUT+';font-weight:500;letter-spacing:.04em;text-transform:uppercase">'+esc(it.ct)+'</span> <span style="font-size:11px;color:'+MUT+'">'+(ne?esc(qf(+ne.toFixed(2)))+' × ':'')+esc(qf(it.cc))+' '+esc(UN[it.u]||it.u)+'</span></div>':'')+'</td>'
+     +'<td style="'+td+'text-align:right;white-space:nowrap"><span style="'+OS+'font-size:18px;font-weight:700;color:'+G+'">'+esc(qf(c.q))+' '+esc(UN[it.u]||it.u)+'</span><span style="display:block;font-size:11px;color:'+MUT+'">'+esc(UNL[it.u]||it.u)+'</span></td>'
+     +'<td style="'+td+'text-align:right;white-space:nowrap;color:'+MUT+';font-size:13px">'+(c.pr==null?'—':nf(c.pr))+(c.b?'<div style="font-size:11px">−'+esc(qf(c.b))+'% bonif.</div>':'')+'</td>'
+     +'<td style="'+td+'text-align:right;white-space:nowrap;font-weight:700">'+nf(c.neto)+'<div style="font-size:11px;color:'+MUT+';font-weight:400">IVA '+esc(qf(c.iv))+'%</div></td></tr>'}).join('');
   const th='font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:'+MUT+';font-weight:600;padding:6px 8px;border-bottom:1px solid '+BOR+';';
   const lbl='font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.6)';
   const val=OS+'font-size:19px;font-weight:600;color:#fff;letter-spacing:.03em';
   const modo=o.modo==='retira'?'Retira de IBU':'Entrega en campo';
   const donde=o.modo==='retira'?'IBU':(o.lugar||'');
+  const tr=(l,v,big)=>'<tr><td colspan="3" style="padding:'+(big?'8px':'2px')+' 8px;text-align:right;font-size:12px;color:'+MUT+';text-transform:uppercase;letter-spacing:.1em">'+l+'</td><td style="padding:'+(big?'8px':'2px')+' 8px;text-align:right;white-space:nowrap;'+(big?OS+'font-size:19px;font-weight:700;color:'+G:'font-size:13px;color:'+MUT)+'">'+v+'</td></tr>';
+  const meta=[['Unidad de negocio',o.un==='Pehuajo'?'Pehuajó':o.un],['Condición',o.cond],['Lista','PRECIO CONTADO AYVU'],['Moneda','Dólar'+(o.cot?' · cotiz. '+nf(o.cot.v):'')],o.oc?['OC cliente',o.oc]:null].filter(Boolean);
   return '<div style="background:#fff;max-width:660px;margin:0 auto;border-radius:10px;overflow:hidden;box-shadow:0 6px 28px rgba(0,0,0,.2);font-family:Inter,Arial,sans-serif;color:#1A1A1A">'
    +'<table role="presentation" width="100%" style="border-collapse:collapse;border-bottom:3px solid '+G+'"><tr><td style="padding:18px 24px"><img src="'+esc(o.logo)+'" alt="Ayvú" height="60" style="height:60px;width:auto;display:block"></td>'
    +'<td style="padding:18px 24px;text-align:right"><div style="font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:'+MUT+'">Documento</div><div style="'+OS+'font-size:21px;font-weight:600;color:'+G+';letter-spacing:.07em;text-transform:uppercase">Pedido de Insumos</div></td></tr></table>'
    +'<div style="background:'+G+';padding:12px 24px"><table role="presentation" style="border-collapse:collapse"><tr>'
-   +'<td style="padding-right:24px;vertical-align:top"><div style="'+lbl+'">Cliente</div><div style="'+val+'">'+esc(o.cli.n)+'</div></td>'
+   +'<td style="padding-right:24px;vertical-align:top"><div style="'+lbl+'">Cliente</div><div style="'+val+'">'+esc(o.cli.n)+'</div>'+(o.cli.cuit?'<div style="font-size:11px;color:rgba(255,255,255,.7)">CUIT '+esc(o.cli.cuit)+'</div>':'')+'</td>'
    +'<td style="padding-right:24px;vertical-align:top"><div style="'+lbl+'">Código</div><div style="'+val+'">'+esc(o.cli.c)+'</div></td>'
-   +'<td style="vertical-align:top"><div style="'+lbl+'">Comercial</div><div style="'+val+'">'+esc(o.vend)+'</div></td></tr></table></div>'
-   +'<div style="padding:18px 24px"><table role="presentation" width="100%" style="border-collapse:collapse;border-bottom:2px solid '+A+';margin-bottom:12px"><tr>'
+   +'<td style="vertical-align:top"><div style="'+lbl+'">Vendedor</div><div style="'+val+'">'+esc(o.vend)+'</div></td></tr></table></div>'
+   +'<div style="padding:18px 24px"><table role="presentation" width="100%" style="border-collapse:collapse;border-bottom:2px solid '+A+';margin-bottom:8px"><tr>'
    +'<td style="padding-bottom:8px"><span style="background:'+G+';color:#fff;'+OS+'font-size:12px;font-weight:600;letter-spacing:.1em;padding:3px 10px;border-radius:4px;text-transform:uppercase">Pedido</span> <span style="'+OS+'font-size:17px;font-weight:700;color:'+G+'">'+esc(o.nro||'Nº al enviar')+'</span></td>'
    +'<td style="padding-bottom:8px;text-align:right;font-size:13px;color:'+MUT+'">'+esc(o.fecha)+'</td></tr></table>'
+   +'<div style="font-size:12px;color:'+MUT+';margin-bottom:12px">'+meta.map(([l,v])=>l+': <b style="color:#1A1A1A">'+esc(v)+'</b>').join(' · ')+'</div>'
    +'<table width="100%" style="border-collapse:collapse;font-size:14px"><thead><tr style="background:'+SUR+'"><th style="'+th+'text-align:left">Artículo</th><th style="'+th+'text-align:right">Cantidad</th><th style="'+th+'text-align:right">u$s/un</th><th style="'+th+'text-align:right">Subtotal</th></tr></thead><tbody>'+rows+'</tbody>'
-   +'<tfoot><tr><td colspan="3" style="padding:10px 8px;text-align:right;font-size:12px;color:'+MUT+';text-transform:uppercase;letter-spacing:.1em">Total u$s (sin IVA)'+(o.cond?' · '+esc(o.cond):'')+'</td><td style="padding:10px 8px;text-align:right;'+OS+'font-size:19px;font-weight:700;color:'+G+';white-space:nowrap">'+nf(tot)+'</td></tr></tfoot></table>'
+   +'<tfoot>'+tr('Neto gravado',nf(tn))+tr('IVA',nf(ti))+tr('Total u$s',nf(tn+ti),1)+'</tfoot></table>'
    +(o.obs?'<div style="margin-top:12px;background:'+SUR+';border-left:4px solid '+A+';border-radius:6px;padding:10px 12px"><div style="font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:'+MUT+';margin-bottom:3px">Observaciones</div><div style="white-space:pre-wrap;font-size:14px">'+esc(o.obs)+'</div></div>':'')
    +'</div><div style="background:'+G+';padding:20px 24px;text-align:center">'
    +'<div style="font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:rgba(255,255,255,.6);margin-bottom:4px">Modalidad de entrega</div>'
@@ -249,32 +280,33 @@ function flyer(o){
    +(donde?'<div style="'+OS+'font-size:28px;font-weight:700;color:'+GOLD+';letter-spacing:.07em;text-transform:uppercase;margin-top:3px">'+esc(donde)+'</div>':'')
    +'</div></div>';
 }
-function datos(nro){return {nro,fecha:hoy(),cli:P.cli,items:P.items.map(it=>({p:it.p,k:it.k,u:it.u,qty:it.qty,pr:it.pr})),modo:P.modo,lugar:P.lugar.trim(),fEnt:P.fecha,obs:P.obs.trim(),vend:P.vend,cond:P.cond.trim(),logo:LOGO}}
+function datos(nro){return {nro,fecha:hoy(),cli:P.cli,items:P.items.map(it=>({p:it.p,d:it.d||'',k:it.k,u:it.u,qty:it.qty,pr:it.pr,bon:it.bon,iva:it.iva??21,ct:it.ct||'',cc:it.cc||0})),
+  modo:P.modo,lugar:P.lugar.trim(),fEnt:P.fecha,obs:P.obs.trim(),vend:P.vend,cond:P.cond.trim().toUpperCase(),un:P.un,oc:P.oc.trim(),cot:COT,logo:LOGO}}
 function ver(){const f=falta();if(f.length){alerta(f);return}$('fly').innerHTML=flyer(datos(''));$('dEnv').disabled=$('bEnv').disabled;$('dlg').showModal()}
 function alerta(f){$('aviso').innerHTML='<div class="msg bad">Antes de seguir: '+esc(f.join(', '))+'.</div>';scrollTo({top:0,behavior:'smooth'})}
 let enviando=false;
 async function enviar(){
   const f=falta();if(f.length){if($('dlg').open)$('dlg').close();alerta(f);return}
   if(enviando)return;
-  const d=datos('');const total=P.items.reduce((s,it)=>s+(num(it.qty)||0)*(num(it.pr)||0),0);
+  const d=datos('');const t=totals();
   const asunto='Pedido de insumos · '+P.cli.n+' · '+(P.modo==='retira'?'Retira de IBU':'Entrega '+(P.lugar||''));
-  if(!GAS){compartir(d,asunto);return}
+  if(!GAS){compartir(d,asunto,t);return}
   enviando=true;$('bEnv').disabled=$('dEnv').disabled=true;$('bEnv').textContent=$('dEnv').textContent='Enviando…';
   try{
     const html=flyer(Object.assign({},d,{nro:'%%NRO%%',logo:'cid:logo'}));
-    const nro=await new Promise((ok,ko)=>google.script.run.withSuccessHandler(ok).withFailureHandler(ko).enviarPedido(d,asunto,total,html));
+    const nro=await new Promise((ok,ko)=>google.script.run.withSuccessHandler(ok).withFailureHandler(ko).enviarPedido(d,asunto,t.total,html));
     if($('dlg').open)$('dlg').close();
-    const cli=P.cli.n;P=Object.assign(blank(),{vend:P.vend});save();render();['lugar','fEnt','obs','cond'].forEach(k=>$(k).value='');
-    $('aviso').innerHTML='<div class="msg good"><b>Pedido '+esc(nro)+' enviado a logística.</b><br>'+esc(cli)+' · u$s '+nf(total)+'. Te llega una copia por mail y quedó en la planilla de pedidos.</div>';scrollTo({top:0,behavior:'smooth'});
+    const cli=P.cli.n;P=Object.assign(blank(),{vend:P.vend,un:P.un});save();render();['lugar','fEnt','obs','oc'].forEach(k=>$(k).value='');$('cond').value=P.cond;
+    $('aviso').innerHTML='<div class="msg good"><b>Pedido '+esc(nro)+' enviado a logística.</b><br>'+esc(cli)+' · u$s '+nf(t.total)+' con IVA. Te llega una copia por mail y quedó en la planilla de pedidos.</div>';scrollTo({top:0,behavior:'smooth'});
   }catch(e){if($('dlg').open)$('dlg').close();$('aviso').innerHTML='<div class="msg bad">No se pudo enviar: '+esc(e.message||e)+'. El pedido sigue cargado; probá de nuevo.</div>';scrollTo({top:0,behavior:'smooth'})}
   enviando=false;$('bEnv').disabled=$('dEnv').disabled=false;$('bEnv').textContent=$('dEnv').textContent='Enviar a logística';
 }
-function compartir(d,asunto){
-  const t=[asunto,'','Cliente: '+d.cli.n+' (cód. '+d.cli.c+')','Comercial: '+d.vend,'']
-    .concat(d.items.map(it=>'• '+it.p+(it.k!==''?' (cód. '+it.k+')':'')+': '+it.qty+' '+(UN[it.u]||it.u)+(it.pr?' a u$s '+it.pr:'')))
-    .concat(['','Total u$s '+nf(d.items.reduce((s,it)=>s+(num(it.qty)||0)*(num(it.pr)||0),0)),(d.modo==='retira'?'Retira de IBU':'Entrega en campo: '+d.lugar)+(d.fEnt?' · '+fFecha(d.fEnt):''),d.cond?'Condición: '+d.cond:'',d.obs?'Observaciones: '+d.obs:'']).filter(x=>x!=null).join('\n');
-  if(navigator.share)navigator.share({title:asunto,text:t}).catch(()=>{});
-  else location.href='mailto:?subject='+encodeURIComponent(asunto)+'&body='+encodeURIComponent(t);
+function compartir(d,asunto,t){
+  const x=[asunto,'','Cliente: '+d.cli.n+' (cód. '+d.cli.c+')','Vendedor: '+d.vend+' · '+d.un+' · '+d.cond,'']
+    .concat(d.items.map(it=>'• '+it.p+(it.k!==''?' (cód. '+it.k+')':'')+': '+it.qty+' '+(UN[it.u]||it.u)+(it.pr?' a u$s '+it.pr:'')+(num(it.bon)?' −'+it.bon+'%':'')))
+    .concat(['','Neto u$s '+nf(t.neto)+' · IVA '+nf(t.iva)+' · Total u$s '+nf(t.total),(d.modo==='retira'?'Retira de IBU':'Entrega en campo: '+d.lugar)+(d.fEnt?' · '+fFecha(d.fEnt):''),d.oc?'OC cliente: '+d.oc:'',d.obs?'Observaciones: '+d.obs:'']).filter(Boolean).join('\n');
+  if(navigator.share)navigator.share({title:asunto,text:x}).catch(()=>{});
+  else location.href='mailto:?subject='+encodeURIComponent(asunto)+'&body='+encodeURIComponent(x);
 }
 $('bVer').onclick=ver;$('bEnv').onclick=enviar;$('dEnv').onclick=enviar;
 $('dCer').onclick=()=>$('dlg').close();$('dImp').onclick=()=>print();
