@@ -1,5 +1,9 @@
 # Orden de pedido de Ayvú (script de Google)
 
+Instalada el 11/12/2026 en el proyecto "Orden de pedido ayvu" de gsere@ayvu.com.ar. URL: https://script.google.com/a/macros/ayvu.com.ar/s/AKfycbzfhaxU9gLlajTHs6X362-QVOP_SPI0o6yoRo4dPCzkoCfvvVHc80wgARsEHdZtfqPB/exec
+
+Datos: la cuenta de Gonzalo no tiene el rol BigQuery Job User en synagrosa, así que clientes, artículos y cotización salen de la planilla privada "Datos orden de pedido Ayvú (no editar)" (PLANILLA_DATOS en Code.gs). Con ese rol, el script pasa solo a leer BigQuery.
+
 La orden de pedido corre como una web app de Google Apps Script en la cuenta de Gonzalo.
 Así la lista de clientes de SYNAgro no queda pública: solo la abren cuentas @ayvu.com.ar.
 

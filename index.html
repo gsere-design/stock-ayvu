@@ -117,7 +117,7 @@ footer{color:var(--mut);font-size:12px;padding:0 max(16px,env(safe-area-inset-le
 {
 const $=id=>document.getElementById(id);
 // Orden de pedido: web app de Google de Ayvú (apps-script/). Vacío = botón oculto.
-const PEDIDO_URL='';
+const PEDIDO_URL='https://script.google.com/a/macros/ayvu.com.ar/s/AKfycbzfhaxU9gLlajTHs6X362-QVOP_SPI0o6yoRo4dPCzkoCfvvVHc80wgARsEHdZtfqPB/exec';
 if(PEDIDO_URL){$('bPed').href=PEDIDO_URL;$('bPed').hidden=false}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=(v,d=2)=>v.toLocaleString('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d});
