@@ -13,6 +13,9 @@ const COPIA_AL_COMERCIAL = true;      // el que carga el pedido recibe copia y e
 const PROYECTO_BQ = 'synagrosa';
 const BASE_SYNAGRO = 9480;
 const APP = 'https://gsere-design.github.io/stock-ayvu/';
+// Si tu cuenta no puede correr consultas en BigQuery (falta el rol "BigQuery Job User" en synagrosa),
+// los clientes, artículos y cotización se leen de esta planilla privada de tu Drive, que actualiza Claude.
+const PLANILLA_DATOS = '1ukGVic_Y1ynWFgIxgFA91mm6txApXfiUsm9wkFKmNso';
 // =========================
 
 function doGet() {
@@ -49,12 +52,25 @@ function maestros_() {
     const keys = Array.from({ length: +n }, (_, i) => 'm_' + i), partes = cache.getAll(keys);
     if (Object.keys(partes).length === +n) return JSON.parse(keys.map(k => partes[k]).join(''));
   }
-  const out = { clientes: clientes_(), articulos: articulos_(), cotizacion: cotizacion_() };
+  let out;
+  try {
+    out = { clientes: clientes_(), articulos: articulos_(), cotizacion: cotizacion_(), origen: 'BigQuery' };
+  } catch (e) {
+    if (!PLANILLA_DATOS) throw e;
+    out = desdePlanilla_();
+    out.origen = 'Planilla (' + (out.generado || '') + ')';
+  }
   const txt = JSON.stringify(out), TAM = 90000, obj = {};
   for (let i = 0; i * TAM < txt.length; i++) obj['m_' + i] = txt.slice(i * TAM, (i + 1) * TAM);
   obj.m_n = String(Object.keys(obj).length);
   cache.putAll(obj, 21600);
   return out;
+}
+
+// Copia de los datos de SYNAgro en una planilla: columna A con el JSON partido en pedazos que empiezan con "~".
+function desdePlanilla_() {
+  const v = SpreadsheetApp.openById(PLANILLA_DATOS).getSheets()[0].getDataRange().getValues();
+  return JSON.parse(v.map(r => String(r[0]).replace(/^~/, '')).join(''));
 }
 
 function articulos_() {
@@ -168,5 +184,5 @@ function textoPlano_(nro, d, total) {
 // Para probar desde el editor: corré esta función una vez y aceptá los permisos.
 function probar() {
   const m = maestros_();
-  Logger.log(m.clientes.length + ' clientes, ' + Object.keys(m.articulos).length + ' artículos, cotización ' + JSON.stringify(m.cotizacion));
+  Logger.log('Origen: ' + m.origen + '. ' + m.clientes.length + ' clientes, ' + Object.keys(m.articulos).length + ' artículos, cotización ' + JSON.stringify(m.cotizacion));
 }
