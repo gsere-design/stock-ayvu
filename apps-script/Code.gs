@@ -7,7 +7,7 @@
  */
 
 // ===== Configuración =====
-const LOGISTICA = [];                 // mails de logística, ej.: ['logistica@ayvu.com.ar', 'otro@ayvu.com.ar']
+const LOGISTICA = ['mgadea@ayvu.com.ar', 'rgaina@ayvu.com.ar'];  // mails de logística que reciben cada pedido
 const COPIA = [];                     // mails que reciben copia de todos los pedidos (opcional)
 const COPIA_AL_COMERCIAL = true;      // el que carga el pedido recibe copia y es la dirección de respuesta
 const PROYECTO_BQ = 'synagrosa';

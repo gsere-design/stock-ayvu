@@ -14,7 +14,7 @@ Qué hace:
 1. Entrá a https://script.google.com con tu cuenta de Ayvú → **Nuevo proyecto**. Nombre: `Orden de pedido Ayvú`.
 2. En **Configuración del proyecto** (engranaje) tildá **Mostrar el archivo de manifiesto "appsscript.json"**.
 3. Reemplazá el contenido de `appsscript.json` por el de este repo, y el de `Código.gs` por `apps-script/Code.gs`.
-4. Arriba de `Code.gs`, completá `LOGISTICA` con los mails de logística (y `COPIA` si querés).
+4. Arriba de `Code.gs`, `LOGISTICA` ya tiene a mgadea y rgaina; agregá en `COPIA` a quien quieras que reciba todos los pedidos.
 5. **+ Archivo → HTML**, nombre `Pedido` (sin .html) y pegá todo el contenido de `pedido.html` de este repo.
 6. Elegí la función `probar` y tocá **Ejecutar**. Aceptá los permisos (BigQuery, mail, planillas). En el registro tiene que decir "1251 clientes…".
 7. **Implementar → Nueva implementación → Aplicación web**:
