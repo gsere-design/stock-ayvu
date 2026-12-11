@@ -1,5 +1,5 @@
 // Stock Ayvú: la app se guarda en el celular; los datos se actualizan cuando hay internet.
-const V='stock-ayvu-v4';
+const V='stock-ayvu-v5';
 const SHELL=['./','index.html','manifest.webmanifest','logo.png','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL.concat('data.json'))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
