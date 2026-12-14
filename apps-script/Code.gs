@@ -168,7 +168,7 @@ function registrar_(nro, d, total, usuario) {
     const neto = q !== '' && pr !== '' ? Math.round(q * pr * (1 - b / 100) * 100) / 100 : '';
     const imp = neto !== '' ? Math.round(neto * iva) / 100 : '';
     return [nro, new Date(), usuario, d.vend, d.cli.c, d.cli.n, d.cli.cuit || '', d.un, 'Dólar', d.cot ? d.cot.v : '',
-      'PRECIO CONTADO AYVU', d.cond, d.oc || '', obsOV, it.k, it.d || it.p, it.cc && q !== '' ? Math.round(q / it.cc * 100) / 100 : '', it.ct || '', it.u,
+      d.lista || 'PRECIO CONTADO AYVU', d.cond, d.oc || '', obsOV, it.k, it.d || it.p, it.cc && q !== '' ? Math.round(q / it.cc * 100) / 100 : '', it.ct || '', it.u,
       q, pr, b, neto, iva, imp, neto !== '' ? neto + imp : '', d.fEnt || '', total, 'Pendiente', ''];
   });
   sh.getRange(sh.getLastRow() + 1, 1, filas.length, filas[0].length).setValues(filas);
@@ -177,7 +177,7 @@ function registrar_(nro, d, total, usuario) {
 function textoPlano_(nro, d, total) {
   return ['Pedido de insumos ' + nro, 'Cliente: ' + d.cli.n + ' (cód. ' + d.cli.c + ')', 'Comercial: ' + d.vend, '']
     .concat(d.items.map(it => '- ' + it.p + (it.k !== '' ? ' (cód. ' + it.k + ')' : '') + ': ' + it.qty + ' ' + it.u + (it.pr ? ' a u$s ' + it.pr : '')))
-    .concat(['', 'Total u$s con IVA ' + Number(total).toFixed(2), 'Vendedor: ' + d.vend + ' · ' + d.un + ' · ' + d.cond + (d.oc ? ' · OC ' + d.oc : ''), (d.modo === 'retira' ? 'Retira de IBU' : 'Entrega en campo: ' + (d.lugar || '')) + (d.fEnt ? ' · ' + d.fEnt : ''),
+    .concat(['', 'Total u$s con IVA ' + Number(total).toFixed(2), 'Vendedor: ' + d.vend + ' · ' + d.un + ' · ' + d.cond + ' · ' + (d.lista || 'PRECIO CONTADO AYVU') + (d.oc ? ' · OC ' + d.oc : ''), (d.modo === 'retira' ? 'Retira de IBU' : 'Entrega en campo: ' + (d.lugar || '')) + (d.fEnt ? ' · ' + d.fEnt : ''),
       d.cond ? 'Condición: ' + d.cond : '', d.obs ? 'Observaciones: ' + d.obs : '']).join('\n');
 }
 
