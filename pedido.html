@@ -248,7 +248,7 @@ $('items').oninput=e=>{const t=e.target;if(!t.dataset.f)return;const j=t.dataset
 $('items').onclick=e=>{const b=e.target.closest('[data-del]');if(b){P.items.splice(+b.dataset.del,1);save();render()}};
 // Cambiar de lista: los precios que no se tocaron a mano pasan a la lista nueva.
 function lista(l){if(P.lista===l)return;P.items.forEach(it=>{const a=ART.find(x=>x.p===it.p);if(!a)return;
-  if(it.pr===''||it.pr===prTxt(it.pr0)){const v=a[LISTAS[l].c]??null;it.pr=prTxt(v);it.pr0=v}});P.lista=l;save();render()}
+  if(it.pr===''||it.pr===prTxt(it.pr0)){const v=a[LISTAS[l].c]??null;it.pr=prTxt(v);it.pr0=v}});P.lista=l;save();render();if($('artQ').value.trim())$('artQ').oninput({target:$('artQ')})}
 $('lC').onclick=()=>lista('C');$('lF').onclick=()=>lista('F');
 $('mEnt').onclick=()=>{P.modo='entrega';save();render()};
 $('mRet').onclick=()=>{P.modo='retira';save();render()};
